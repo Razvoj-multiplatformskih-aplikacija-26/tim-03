@@ -5,7 +5,7 @@ import 'package:use_cases/use_cases.dart';
 
 import 'api_client.dart';
 
-final class HttpOrderRepository implements OrderRepository {
+final class HttpOrderRepository implements OrderRepository, StatusChangeSender {
   const HttpOrderRepository(this._api);
 
   final ApiClient _api;
@@ -30,18 +30,42 @@ final class HttpOrderRepository implements OrderRepository {
   /// The new state picks the action. [from] stays on the client: the server reads the current state itself and
   /// answers 409 invalid-transition when it changed, so changeStatus reads the order again.
   @override
-  Future<Result<ServiceOrder>> save(ServiceOrder order, {required OrderStatus from}) async {
-    final id = order.id.value;
-    final answer = await switch (order.status) {
-      Confirmed() => _api.post(ApiPaths.confirmation(id)),
-      Rejected(:final reason) => _api.post(ApiPaths.rejection(id), body: ReasonDto(reason: reason).toJson()),
-      Cancelled(:final reason) => _api.post(ApiPaths.cancellation(id), body: ReasonDto(reason: reason).toJson()),
-      Pending() => throw ArgumentError.value(order, 'order', 'A pending order is created, not saved'),
+  Future<Result<ServiceOrder>> save(ServiceOrder order, {required OrderStatus from}) async =>
+      resultOf(await _change(order.id, order.status), _order);
+
+  /// A replayed answer describes the order as the server saw it the first time, so the order is read again.
+  @override
+  Future<Result<ServiceOrder>> send(OrderId id, OrderStatus status, {required String idempotencyKey}) async {
+    final answer = await _change(id, status, headers: {ApiHeaders.idempotencyKey: idempotencyKey});
+    if (answer case ApiAccepted(replayed: true)) {
+      try {
+        if (await find(id) case final current?) return Success(current);
+      } on RepositoryException {
+        return resultOf(answer, _order);
+      }
+    }
+    return resultOf(answer, _order);
+  }
+
+  Future<ApiAnswer> _change(OrderId order, OrderStatus status, {Map<String, String> headers = const {}}) {
+    final id = order.value;
+    return switch (status) {
+      Confirmed() => _api.post(ApiPaths.confirmation(id), headers: headers),
+      Rejected(:final reason) => _api.post(
+        ApiPaths.rejection(id),
+        body: ReasonDto(reason: reason).toJson(),
+        headers: headers,
+      ),
+      Cancelled(:final reason) => _api.post(
+        ApiPaths.cancellation(id),
+        body: ReasonDto(reason: reason).toJson(),
+        headers: headers,
+      ),
+      Pending() => throw ArgumentError.value(status, 'status', 'A pending order is created, not saved'),
       InProgress() ||
       ReadyForPickup() ||
-      Completed() => throw ArgumentError.value(order, 'order', 'The server has no action for this state yet'),
+      Completed() => throw ArgumentError.value(status, 'status', 'The server has no action for this state yet'),
     };
-    return resultOf(answer, _order);
   }
 
   ServiceOrder _order(Object? json) => OrderDto.fromJson(object(json)).toDomain();
