@@ -4,10 +4,19 @@ import 'package:relic/relic.dart';
 import 'cors.dart';
 import 'handlers.dart';
 import 'http.dart';
+import 'idempotency.dart';
 import 'sessions.dart';
 
-Handler buildHandler(CenterHandlers handlers, SessionHandlers sessions, {required List<String> corsOrigins}) {
+/// The routes that change an order's state run [IdempotencyKeys.once]: a change the phone's queue sends again with
+/// the same Idempotency-Key gets the saved answer and has no second effect.
+Handler buildHandler(
+  CenterHandlers handlers,
+  SessionHandlers sessions, {
+  required IdempotencyKeys idempotency,
+  required List<String> corsOrigins,
+}) {
   final signedIn = sessions.signedIn;
+  final once = idempotency.once;
   final router = RelicRouter()
     ..get(ApiPaths.health, (request) => Response.ok(body: Body.fromString('ok')))
     ..get(ApiPaths.openingHours, handlers.openingHours)
@@ -19,9 +28,9 @@ Handler buildHandler(CenterHandlers handlers, SessionHandlers sessions, {require
     ..get(ApiPaths.petsOfOwner(':ownerId'), signedIn(handlers.petsOfOwner))
     ..get(ApiPaths.order(':id'), signedIn(handlers.find))
     ..post(ApiPaths.orders, signedIn(handlers.create))
-    ..post(ApiPaths.confirmation(':id'), signedIn(handlers.confirm))
-    ..post(ApiPaths.rejection(':id'), signedIn(handlers.reject))
-    ..post(ApiPaths.cancellation(':id'), signedIn(handlers.cancel))
+    ..post(ApiPaths.confirmation(':id'), signedIn(once(handlers.confirm)))
+    ..post(ApiPaths.rejection(':id'), signedIn(once(handlers.reject)))
+    ..post(ApiPaths.cancellation(':id'), signedIn(once(handlers.cancel)))
     ..fallback = respondWith((request) => problemResponse(notFoundRoute));
   // Middleware added with use() runs only when a route exists; in the Pipeline it runs for every call, 404 included.
   return const Pipeline()
