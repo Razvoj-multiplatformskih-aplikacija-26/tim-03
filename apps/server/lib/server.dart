@@ -4,6 +4,7 @@ export 'src/center_store.dart';
 export 'src/config.dart';
 export 'src/env_file.dart';
 export 'src/handlers.dart';
+export 'src/idempotency.dart';
 export 'src/postgres_center.dart';
 export 'src/seed.dart';
 export 'src/sessions.dart';
