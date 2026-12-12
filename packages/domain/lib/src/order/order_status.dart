@@ -132,3 +132,15 @@ bool canTransition(OrderStatus from, OrderStatus to) => switch ((from, to)) {
   (ReadyForPickup(), Completed()) => true,
   _ => false,
 };
+
+/// The order is already in the state the change asks for, so a second change with the same intent, such as two
+/// cancellations of one order, is met rather than refused.
+bool sameIntent(OrderStatus current, OrderStatus intended) => switch ((current, intended)) {
+  (Confirmed(), Confirmed()) ||
+  (InProgress(), InProgress()) ||
+  (ReadyForPickup(), ReadyForPickup()) ||
+  (Completed(), Completed()) ||
+  (Rejected(), Rejected()) ||
+  (Cancelled(), Cancelled()) => true,
+  _ => false,
+};

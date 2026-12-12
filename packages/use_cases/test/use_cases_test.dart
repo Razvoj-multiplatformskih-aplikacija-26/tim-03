@@ -53,6 +53,17 @@ void main() {
       final cancel = CancelOrder(orders: repository, clock: threeDaysBefore);
       expect(cancel(id: const OrderId('o-1'), by: owner), throwsA(isA<RepositoryException>()));
     });
+
+    test('a second cancellation of a cancelled order succeeds with the cancellation recorded first', () async {
+      final first = Cancelled(reason: 'Centar je zatvoren.', cancelledBy: manager.id, at: threeDaysBefore.now());
+      final repository = InMemoryOrders(
+        clock: threeDaysBefore,
+        orders: [orderAt(tuesdayTen).copyWith(status: first)],
+      );
+      final result = await CancelOrder(orders: repository, clock: threeDaysBefore)(id: const OrderId('o-1'), by: owner);
+      expect(result.valueOrNull?.status, first);
+      expect(repository.orders.single.status, first);
+    });
   });
 
   group('PlaceOrder', () {
