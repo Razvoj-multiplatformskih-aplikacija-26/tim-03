@@ -115,6 +115,8 @@ final class LocalFirstOrders implements OrdersFeed, OrderRepository {
           .into(database.refreshes)
           .insertOnConflictUpdate(RefreshesCompanion.insert(ownerId: id, refreshedAt: clock.now()));
     });
+    // The server answered, so the queue has a chance: on start, after signing in and when the connection is back.
+    await send();
   }
 
   @override
