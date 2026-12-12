@@ -15,7 +15,7 @@ class OrderDetailScreen extends StatelessWidget {
     return BlocBuilder<MyOrdersBloc, MyOrdersState>(
       builder: (context, state) => switch (state) {
         MyOrdersSignedOut() || MyOrdersLoading() => const _Loading(),
-        MyOrdersFailure() || MyOrdersEmpty() => const _NotFound(),
+        MyOrdersFailure() => const _NotFound(),
         MyOrdersLoaded() => switch (state.byId(id)) {
           final order? when session is SignedIn && AccessPolicy.canView(session.user, order) => _DetailBody(
             order: order,

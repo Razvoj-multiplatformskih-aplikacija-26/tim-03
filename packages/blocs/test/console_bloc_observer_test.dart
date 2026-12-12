@@ -13,13 +13,15 @@ void main() {
     Bloc.observer = ConsoleBlocObserver(lines.add);
 
     final repository = InMemoryOrders();
+    final clock = FixedClock(mondayNine);
+    final feed = OnlineOrdersFeed(orders: repository, pets: InMemoryCenter(), clock: clock);
     final bloc = MyOrdersBloc(
-      getMyOrders: GetMyOrders(orders: repository),
-      getMyPets: GetMyPets(pets: InMemoryCenter()),
-      cancelOrder: CancelOrder(orders: repository, clock: FixedClock(mondayNine)),
-      clock: FixedClock(mondayNine),
+      watchMyOrders: WatchMyOrders(feed: feed),
+      refreshMyOrders: RefreshMyOrders(feed: feed),
+      cancelOrder: CancelOrder(orders: repository, clock: clock),
+      clock: clock,
     )..add(const MyOrdersOwnerChanged(owner));
-    await bloc.stream.firstWhere((state) => state is MyOrdersEmpty);
+    await bloc.stream.firstWhere((state) => state is MyOrdersLoaded);
     await bloc.close();
 
     expect(lines, hasLength(4));

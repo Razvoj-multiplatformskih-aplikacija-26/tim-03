@@ -1,6 +1,5 @@
 import 'package:domain/domain.dart';
 
-
 const currentOwner = User(id: UserId('u-owner'), name: 'Jelena Marković', role: Role.owner);
 
 const _caretaker = User(id: UserId('u-caretaker'), name: 'Marija Ilić', role: Role.caretaker);

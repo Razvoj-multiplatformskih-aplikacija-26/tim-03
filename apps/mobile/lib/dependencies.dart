@@ -1,31 +1,47 @@
 import 'package:api_client/api_client.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:use_cases/use_cases.dart';
 
 import 'data/fake_center.dart';
 import 'data/fake_sessions.dart';
+import 'data/local/local_database.dart';
+import 'data/local_first_orders.dart';
+import 'data/local_first_sessions.dart';
 import 'data/seed.dart';
 
 final class AppDependencies {
   const AppDependencies({
     required this.orders,
+    required this.feed,
     required this.pets,
     required this.center,
     required this.sessions,
     required this.clock,
   });
 
-  /// The same ports over HTTP: one ApiClient, so every repository shares the token and the expirations.
+  /// The same ports over HTTP: one ApiClient, so every repository shares the token and the expirations. The owner's
+  /// orders and pets are kept in a database on the device, so the screens work without the server.
   factory AppDependencies.server({
     required Uri baseUri,
     required TokenStore tokens,
     Clock clock = const SystemClock(),
   }) {
     final api = ApiClient(baseUri: baseUri, tokens: tokens);
+    final database = LocalDatabase(
+      driftDatabase(
+        name: 'sapa',
+        native: const DriftNativeOptions(databaseDirectory: getApplicationSupportDirectory),
+      ),
+    );
+    final pets = HttpPetRepository(api);
+    final orders = LocalFirstOrders(orders: HttpOrderRepository(api), pets: pets, database: database, clock: clock);
     return AppDependencies(
-      orders: HttpOrderRepository(api),
-      pets: HttpPetRepository(api),
+      orders: orders,
+      feed: orders,
+      pets: pets,
       center: HttpCenterRepository(api),
-      sessions: HttpSessionRepository(api),
+      sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
       clock: clock,
     );
   }
@@ -34,6 +50,7 @@ final class AppDependencies {
     final fake = latency == null ? FakeCenter(clock: clock) : FakeCenter(clock: clock, latency: latency);
     return AppDependencies(
       orders: fake,
+      feed: OnlineOrdersFeed(orders: fake, pets: fake, clock: clock),
       pets: fake,
       center: fake,
       sessions: FakeSessions(currentOwner, signedIn: signedIn),
@@ -42,6 +59,9 @@ final class AppDependencies {
   }
 
   final OrderRepository orders;
+
+  /// The owner's orders and pets as the screens show them; with the server, read from the device.
+  final OrdersFeed feed;
   final PetRepository pets;
   final CenterRepository center;
 

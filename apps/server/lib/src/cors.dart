@@ -14,8 +14,11 @@ Middleware allowOrigins(List<String> origins) =>
           headers: Headers.build((headers) => allowed ? _allow(headers, origin) : _vary(headers)),
         );
       }
+      //pusti odgovor dalje
       final result = await next(request);
+      //moze odg da bude i drugaciji
       if (result is! Response) return result;
+      //na odgovor se doda cors zaglavlje
       return result.copyWith(
         headers: result.headers.transform((headers) => allowed ? _allow(headers, origin) : _vary(headers)),
       );

@@ -7,6 +7,7 @@ import 'package:ui/ui.dart';
 
 import '../data/fake_center.dart';
 import '../dependencies.dart';
+import 'connection_status.dart';
 import 'log_out_button.dart';
 
 typedef _Group = (String title, List<ServiceOrder> orders);
@@ -37,18 +38,22 @@ class MyOrdersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.read<MyOrdersBloc>();
     return BlocConsumer<MyOrdersBloc, MyOrdersState>(
-      listenWhen: (previous, current) => current is MyOrdersLoaded && current.notice != null,
+      // The notice stays in the state until acknowledged, while fresh data from the feed may arrive in between.
+      listenWhen: (previous, current) =>
+          current is MyOrdersLoaded &&
+          current.notice != null &&
+          (previous is! MyOrdersLoaded || previous.notice != current.notice),
       listener: (context, state) => _showNotice(context, (state as MyOrdersLoaded).notice!),
       builder: (context, state) {
         final petFilter = switch (state) {
           MyOrdersLoaded(:final petFilter) => petFilter,
-          MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => null,
+          MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => null,
         };
         return DefaultTabController(
           length: 2,
           child: Scaffold(
             appBar: AppBar(
-              title: const Text('Moji nalozi'),
+              title: const TitleWithConnection('Moji nalozi'),
               actions: [
                 IconButton(
                   tooltip: 'Osveži',
@@ -65,7 +70,7 @@ class MyOrdersScreen extends StatelessWidget {
                     _TabLabel('Prethodni', count: state.history.length),
                   ],
                 ),
-                MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => null,
+                MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => null,
               },
             ),
             floatingActionButton: FloatingActionButton.extended(
@@ -84,7 +89,7 @@ class MyOrdersScreen extends StatelessWidget {
                   onRetry: () => bloc.add(const MyOrdersRequested()),
                 ),
               ),
-              MyOrdersEmpty() => RefreshIndicator(
+              MyOrdersLoaded(orders: []) => RefreshIndicator(
                 onRefresh: () => refreshMyOrders(context),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),

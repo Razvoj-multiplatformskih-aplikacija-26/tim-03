@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
+import 'connection_status.dart';
 import 'log_out_button.dart';
 import 'my_orders_screen.dart' show refreshMyOrders;
 
@@ -14,7 +15,7 @@ class PetsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Moji ljubimci'), actions: const [LogOutButton()]),
+      appBar: AppBar(title: const TitleWithConnection('Moji ljubimci'), actions: const [LogOutButton()]),
       body: BlocBuilder<MyOrdersBloc, MyOrdersState>(
         builder: (context, state) => switch (state) {
           MyOrdersSignedOut() || MyOrdersLoading() => Center(
@@ -27,7 +28,7 @@ class PetsScreen extends StatelessWidget {
               onRetry: () => context.read<MyOrdersBloc>().add(const MyOrdersRequested()),
             ),
           ),
-          MyOrdersEmpty(:final pets) || MyOrdersLoaded(:final pets) => RefreshIndicator(
+          MyOrdersLoaded(:final pets) => RefreshIndicator(
             onRefresh: () => refreshMyOrders(context),
             child: Center(
               child: ConstrainedBox(
@@ -55,7 +56,7 @@ class PetsScreen extends StatelessWidget {
 
 int _activeOrders(MyOrdersState state, Pet pet) => switch (state) {
   MyOrdersLoaded(:final orders) => orders.where((order) => order.petId == pet.id && order.isActive).length,
-  MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => 0,
+  MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => 0,
 };
 
 class _PetCard extends StatelessWidget {

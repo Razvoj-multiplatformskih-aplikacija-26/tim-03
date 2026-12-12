@@ -20,12 +20,15 @@ void main() {
 
   setUp(() => repository = InMemoryOrders([inFiveHours, inThreeDays, lastWeek]));
 
-  MyOrdersBloc build() => MyOrdersBloc(
-    getMyOrders: GetMyOrders(orders: repository),
-    getMyPets: GetMyPets(pets: InMemoryCenter()),
-    cancelOrder: CancelOrder(orders: repository, clock: clock),
-    clock: clock,
-  );
+  MyOrdersBloc build() {
+    final feed = OnlineOrdersFeed(orders: repository, pets: InMemoryCenter(), clock: clock);
+    return MyOrdersBloc(
+      watchMyOrders: WatchMyOrders(feed: feed),
+      refreshMyOrders: RefreshMyOrders(feed: feed),
+      cancelOrder: CancelOrder(orders: repository, clock: clock),
+      clock: clock,
+    );
+  }
 
   /// Loads the orders and waits until the bloc is done with them; the test then skips these two states.
   Future<void> load(MyOrdersBloc bloc) async {
@@ -44,7 +47,9 @@ void main() {
             .having((s) => s.current, 'current', [inFiveHours, inThreeDays])
             .having((s) => s.history, 'history', [lastWeek])
             .having((s) => s.cancellable, 'cancellable', {inThreeDays.id})
-            .having((s) => s.tooLateToCancel, 'too late (R4)', {inFiveHours.id}),
+            .having((s) => s.tooLateToCancel, 'too late (R4)', {inFiveHours.id})
+            .having((s) => s.refreshedAt, 'refreshed at', mondayNine)
+            .having((s) => s.refreshFailure, 'refresh failure', isNull),
       ],
     );
 
@@ -55,7 +60,10 @@ void main() {
         return build();
       },
       act: (bloc) => bloc.add(const MyOrdersOwnerChanged(owner)),
-      expect: () => [const MyOrdersLoading(), const MyOrdersEmpty(ownerPets)],
+      expect: () => [
+        const MyOrdersLoading(),
+        isA<MyOrdersLoaded>().having((s) => s.orders, 'orders', isEmpty).having((s) => s.pets, 'pets', ownerPets),
+      ],
     );
 
     blocTest<MyOrdersBloc, MyOrdersState>(
@@ -88,7 +96,7 @@ void main() {
 
   group('MyOrdersBloc · cancelling', () {
     blocTest<MyOrdersBloc, MyOrdersState>(
-      'marks the order in flight, cancels it and reports it in the reloaded state',
+      'marks the order in flight, cancels it, reports it and refreshes',
       build: build,
       act: (bloc) async {
         await load(bloc);
@@ -97,6 +105,9 @@ void main() {
       skip: 2,
       expect: () => [
         isA<MyOrdersLoaded>().having((s) => s.cancellingId, 'cancelling', inThreeDays.id),
+        isA<MyOrdersLoaded>()
+            .having((s) => s.notice, 'notice', isA<OrderCancelled>())
+            .having((s) => s.cancellingId, 'cancelling', isNull),
         isA<MyOrdersLoaded>()
             .having((s) => s.byId(inThreeDays.id)?.status, 'status', isA<Cancelled>())
             .having((s) => s.notice, 'notice', isA<OrderCancelled>())

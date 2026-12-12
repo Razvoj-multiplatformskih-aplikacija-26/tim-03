@@ -11,11 +11,20 @@ final class MyOrdersOwnerChanged extends MyOrdersEvent {
   final User? owner;
 }
 
+/// What the device stores for [owner] changed.
+final class _MyOrdersArrived extends MyOrdersEvent {
+  const _MyOrdersArrived(this.owner, this.snapshot);
+
+  final User owner;
+  final OrdersSnapshot? snapshot;
+}
+
+/// Asks the server again; after a failure with nothing stored, shows the spinner while it does.
 final class MyOrdersRequested extends MyOrdersEvent {
   const MyOrdersRequested();
 }
 
-/// Reloads without a spinner in place of the list; [handled] completes when the new data is shown, so
+/// Asks the server again without a spinner in place of the list; [handled] completes when the refresh is done, so
 /// pull to refresh knows when to stop.
 final class MyOrdersRefreshed extends MyOrdersEvent {
   MyOrdersRefreshed();

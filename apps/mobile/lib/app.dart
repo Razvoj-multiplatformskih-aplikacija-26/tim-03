@@ -30,10 +30,11 @@ class _SapaAppState extends State<SapaApp> {
     expirations: _dependencies.sessions.expirations,
   )..add(const SessionRestoreRequested());
   late final MyOrdersBloc _orders = MyOrdersBloc(
-    getMyOrders: GetMyOrders(orders: _dependencies.orders),
-    getMyPets: GetMyPets(pets: _dependencies.pets),
+    watchMyOrders: WatchMyOrders(feed: _dependencies.feed),
+    refreshMyOrders: RefreshMyOrders(feed: _dependencies.feed),
     cancelOrder: CancelOrder(orders: _dependencies.orders, clock: _dependencies.clock),
     clock: _dependencies.clock,
+    refreshEvery: const Duration(seconds: 30),
   );
   late final SessionChanges _sessionChanges = SessionChanges(_session.stream);
   late final GoRouter _router = createRouter(_session, sessionChanges: _sessionChanges);

@@ -80,3 +80,12 @@ final class InMemoryOrders implements OrderRepository {
     return Success(order);
   }
 }
+
+final class InMemoryPets implements PetRepository {
+  InMemoryPets(this.pets);
+
+  final List<Pet> pets;
+
+  @override
+  Future<List<Pet>> petsOf(UserId ownerId) async => pets.where((p) => p.ownerId == ownerId).toList();
+}
