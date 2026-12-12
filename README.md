@@ -39,7 +39,7 @@ Bez prijave su dostupni: ponuda usluga sa cenovnikom, radno vreme, slobodni kapa
 
 | Deo | Korisnici | Tehnologija | Platforme |
 |---|---|---|---|
-| Mobilna aplikacija | vlasnici ljubimaca, šetači | Flutter | Android, iOS |
+| Mobilna aplikacija | vlasnici ljubimaca, šetači | Flutter | Android, iOS, Windows |
 | Backoffice | negovatelji, veterinari, menadžeri | Flutter | Windows, veb |
 | Javni veb | svi posetioci | Jaspr | pregledač |
 | Server | ostali delovi sistema | Relic, PostgreSQL | Linux, Windows |
@@ -61,6 +61,105 @@ Sva pravila su u `packages/domain/lib/src` i vraćaju uspeh ili grešku kao tip.
 | R8 | Izvršilac (negovatelj za kupanje i šišanje, veterinar za pregled, šetač za šetnju) nema dva termina koja se preklapaju. Šetaču između dve šetnje treba 30 minuta da stigne na sledeću adresu. | `walkTravelTime = 30 min` | `availability.dart` (`assignStaff`) | backoffice, „Potvrdi” |
 
 R6, R7 i R8 zavise od naloga drugih korisnika, pa su u domenu napisani kao izračunavanja nad listama. U KT1 se računaju nad lažnim podacima u memoriji, a od KT2 konačnu odluku donosi server.
+
+## Rad bez mreže
+
+### Izabrani klijent: mobilna aplikacija, vlasnik
+
+Bez mreže radi **mobilna aplikacija vlasnika**. Vlasnik je često bez signala baš kad mu ustreba nalog: u prevozu dok vozi ljubimca u centar, u čekaonici kod veterinara, na putu dok mu je ljubimac u pansionu. Takav prekid traje od nekoliko minuta do nekoliko sati. Za to vreme vlasnik mora da vidi svoje naloge i njihovo stanje (kada je predaja, da li je nalog potvrđen) i da otkaže termin koji mu više ne odgovara, i to pre roka od 24 sata (R4).
+
+Isti nalog menjaju dva uređaja: vlasnikov telefon (otkazivanje) i backoffice osoblja (potvrda, odbijanje, prijem ljubimca). Zato su pravilo sukoba i odbijanje opisani niže.
+
+Backoffice nismo izabrali. Centar ima stalnu vezu na recepciji, a potvrda naloga svakako čeka server, jer server bira boks (R7) i izvršioca (R8) nad nalozima svih vlasnika. Bez mreže bi u backoffice-u ostalo samo odbijanje, a to nije posao koji staje kad nestane signala.
+
+Bez mreže rade ekrani **Moji nalozi**, **detalj naloga** i **Moji ljubimci**. Oni čitaju samo lokalnu bazu; osvežavanje upisuje odgovor servera u bazu, a ekran promenu dobija kroz tok iz baze. Forma **Zakaži uslugu** namerno radi samo uz mrežu: R6 (ljubimac je zauzet) konačno proverava server nad nalozima koje telefon ne vidi, pa bi telefon obećao termin koji server može da odbije. Bez mreže forma kaže „Nema veze sa serverom.“
+
+### Šta se čuva na uređaju
+
+Lokalna baza je SQLite preko drift-a (`apps/mobile/lib/data/local/local_database.dart`), u folderu podataka aplikacije.
+
+| Tabela | Šta je u njoj | Kada se briše |
+|---|---|---|
+| `StoredOrders` | svi nalozi prijavljenog vlasnika, svaki kao JSON ugovora (`OrderDto`) | pri odjavi, isteku prijave i prijavi drugog vlasnika |
+| `StoredPets` | ljubimci vlasnika, kao `PetDto` | isto |
+| `Refreshes` | kada je server poslednji put odgovorio | isto |
+| `SignedInUsers` | prijavljeni vlasnik (`UserDto`), da se aplikacija bez mreže otvori prijavljena | isto |
+| `Outbox` | red otkazivanja: ključ, vlasnik, nalog, namera i razlog odbijanja | **ne briše se**: otkazivanje koje je vlasnik napravio ne sme tiho da nestane |
+
+Lozinka se ne čuva, a token ostaje u bezbednom skladištu platforme. Bez mreže aplikacija vraća zapamćenog vlasnika samo kad server ne odgovara ili vrati 5xx; kad server kaže da prijave nema, keš se briše.
+
+Ispod naslova „Moji nalozi“ i „Moji ljubimci“ je red sa stanjem veze: „Na mreži“, „Van mreže · poslednja veza HH:MM“, „Greška na serveru · …“ ili „Osvežavanje nije uspelo · …“. Neuspelo osvežavanje ne briše podatke sa ekrana. Aplikacija osvežava pri prijavi, na povlačenje nadole, posle otkazivanja i na svakih 30 sekundi.
+
+### Pravilo ponavljanja
+
+Otkazivanje se prvo upiše u bazu, zajedno sa nalogom u stanju „otkazan“, u jednoj transakciji, i to sa novim ključem (UUID v4). Ključ ide uz svaki pokušaj u zaglavlju `Idempotency-Key`. Red šalje operacije prijavljenog vlasnika, najstariju prvu i jednu po jednu: odmah posle otkazivanja i posle svakog uspešnog osvežavanja (pri pokretanju, posle prijave i na tajmer od 30 sekundi). Dok čeka, nalog ima oznaku „Otkazivanje čeka slanje na server.“
+
+| Odgovor na prvu operaciju u redu | Šta red radi |
+|---|---|
+| nema veze, istek od 10 s, 5xx, 409 `idempotency-key-in-use` | operacija ostaje prva i šalje se ponovo pri sledećoj prilici |
+| 401 (prijava istekla) | red staje dok se **isti** vlasnik ponovo ne prijavi |
+| 2xx | operacija izlazi iz reda, a nalog iz odgovora ide u lokalnu bazu |
+| 2xx sa `Idempotent-Replayed: true` | operacija izlazi iz reda, a nalog se **ponovo čita** sa servera, jer sačuvan odgovor opisuje stanje iz prve obrade |
+| 409 `invalid-transition`, 422 (`cancellation-too-late`), 403, 404 | operacija se više ne šalje; razlog se upisuje u red, nalog se vraća na stanje sa servera, a vlasnik vidi traku dok ne pritisne „U redu“ |
+| ostali 4xx koje domen ne poznaje (npr. 400, 422 `idempotency-key-reused`) | isto kao odbijanje, sa kodom `refused` |
+
+Server pamti ključ 24 sata (`apps/server/lib/src/idempotency.dart`). Isti ključ sa istim telom vraća prvi odgovor uz `Idempotent-Replayed: true` i nema novog efekta; isti ključ sa drugim telom daje 422 `idempotency-key-reused`.
+
+Važi **vreme servera**: rok od 24 sata server računa kada otkazivanje stigne. Pomeranjem sata na telefonu vlasnik ne može da zaobiđe rok. Posledica: otkazivanje napravljeno na vreme, a poslato posle roka, server odbija (`cancellation-too-late`), i vlasnik vidi razlog.
+
+Pri odjavi sa neposlatim otkazivanjima aplikacija pita: „Neposlata otkazivanja: N. Ostaju na telefonu i šalju se kada se ponovo prijavite. Ne šalju se u ime drugog vlasnika.“ Bez veze dodaje i da ponovna prijava traži vezu sa serverom.
+
+### Pravilo sukoba i odbijanja
+
+Važi izmena koja **prva stigne na server**, ako je prelaz sa stanja na serveru još dozvoljen (R5). Server proverava nameru nad svojim trenutnim stanjem i upisuje samo ako se stanje u međuvremenu nije promenilo (`WHERE status = @previous` u `center_store.dart`). Dva otkazivanja istog naloga su **ista namera** (`sameIntent` u `order_status.dart`, grana u `change_status.dart`): drugo dobija uspeh sa stanjem koje je zapisalo prvo.
+
+| Na serveru je prvo stiglo | Vlasnikovo otkazivanje iz reda |
+|---|---|
+| potvrda osoblja | **prolazi** (potvrđen → otkazan), ako je rok od 24 h još ispunjen po vremenu servera |
+| odbijanje menadžera | **odbijeno**: 409 `invalid-transition`; traka „… Nalog je u međuvremenu odbijen. Prikazano je stanje sa servera.“ |
+| prijem ljubimca (u toku) | **odbijeno**: 409 `invalid-transition`; traka „… Usluga je u međuvremenu počela. …“ |
+| otkazivanje (menadžer ili drugi telefon) | **ista namera**: uspeh, sa stanjem koje je zapisalo prvo |
+| ništa (nalog i dalje na čekanju) | prolazi ako je rok ispunjen; inače 422 `cancellation-too-late` |
+
+Traka odbijanja stoji na vrhu „Moji nalozi“, kaže koja usluga i koji dan („Server nije prihvatio otkazivanje (Pansion, 26. 11.).“) i zašto. Ostaje i posle gašenja aplikacije, dok vlasnik ne pritisne „U redu“. Vlasnik ne vidi ime člana osoblja (pravilo iz KT1), pa traka kaže šta se desilo, ali ne i ko.
+
+Pravilo je zapisano u `packages/use_cases/lib/src/change_status.dart`, `apps/server/lib/src/center_store.dart` i u serverskom testu `apps/server/test/server_test.dart`.
+
+### Kako se proverava
+
+Pre provere podignite bazu od nule, da nalozi iz početnih podataka budu u budućnosti: `docker compose down -v`, pa `docker compose up -d`. Mrežu prekidate sa `docker compose stop server` (ili avionskim režimom na emulatoru), a vraćate sa `docker compose start server`.
+
+1. **Prekid veze.** Prijavite se kao `vlasnik1`; red ispod naslova kaže „Na mreži“. Zaustavite server: najkasnije za 30 sekundi red kaže „Van mreže · poslednja veza HH:MM“, a lista i detalj naloga ostaju.
+2. **Pokretanje bez mreže.** Ugasite aplikaciju i pokrenite je dok server ne radi: vlasnik je prijavljen, a nalozi i ljubimci su tu.
+3. **Otkazivanje bez mreže.** Bez servera otkažite nalog na čekanju: nalog je otkazan, uz oznaku „Otkazivanje čeka slanje na server.“ Ugasite aplikaciju, pokrenite server, pa aplikaciju: oznaka nestaje, a u bazi je jedno otkazivanje (`docker compose exec db psql -U sapa -d sapa`).
+4. **Isti zahtev dvaput.** Pošaljite isto otkazivanje dvaput sa istim `Idempotency-Key` (primer u „Pozivi mimo aplikacije“): drugi odgovor je isti, uz `Idempotent-Replayed: true`, i nema drugog otkazivanja.
+5. **Sukob.** Bez servera vlasnik otkaže nalog na čekanju. Pokrenite server; pre nego što telefon pošalje red, menadžer u backoffice-u odbije isti nalog. Kada telefon pošalje: na oba je „Odbijen“, a telefon ima traku sa razlogom dok se ne pritisne „U redu“.
+6. **Prekid usred slanja.** Uključite avionski režim dok red šalje: operacija ostaje prva i šalje se ponovo, sa istim ključem.
+7. **Odjava i drugi vlasnik.** Sa neposlatim otkazivanjem se odjavite: dijalog kaže koliko ih ima. Prijavite se kao `vlasnik2`: nema Jeleninih naloga, ljubimaca ni njenog reda. Ponovo se prijavite kao `vlasnik1`: otkazivanje odlazi.
+8. **Zakaži uslugu bez mreže.** Forma kaže „Nema veze sa serverom.“ i ne ostaje u učitavanju.
+
+## Kalendar
+
+Mogućnost uređaja je **termin u kalendaru telefona**. U detalju aktivnog naloga koji se još nije završio je dugme „Dodaj u kalendar“. Ono otvara aplikaciju za kalendar sa popunjenim događajem: naslov (npr. „Pansion · Mica“), opis, početak i kraj. Vlasnik događaj čuva u kalendaru; aplikaciji za to ne treba nikakva dozvola.
+
+| Deo | Gde je |
+|---|---|
+| plugin, član workspace-a | `plugins/calendar_event` |
+| veza Dart – Kotlin (Pigeon) | `plugins/calendar_event/pigeons/calendar_api.dart`, generisani `calendar_api.g.dart` i `CalendarApi.g.kt` |
+| nativni kod (Kotlin) | `CalendarEventPlugin.kt`: `Intent(ACTION_INSERT, CalendarContract.Events.CONTENT_URI)` |
+| port u zajedničkom paketu | `packages/use_cases/lib/src/ports/order_calendar.dart`, use case `add_order_to_calendar.dart` |
+| adapter, jedini fajl koji uvozi plugin | `apps/mobile/lib/data/calendar_order_events.dart` |
+
+Šta korisnik vidi:
+
+| Platforma | Šta se desi |
+|---|---|
+| Android sa aplikacijom za kalendar | otvara se novi događaj u kalendaru, bez poruke |
+| Android bez aplikacije za kalendar | „Kalendar nije dostupan na ovom uređaju.“ |
+| Windows (i ostale platforme bez nativnog koda) | „Kalendar nije dostupan na ovom uređaju.“: plugin tamo ima samo rezervnu Dart klasu `UnknownCalendar` |
+| greška pri pozivu | „Termin nije dodat. Pokušajte ponovo.“ |
+
+Emulator bez Google naloga prvo otvara prijavu u Kalendar. Da li na emulatoru postoji aplikacija koja prima događaj, proverava se sa `adb shell cmd package query-activities -a android.intent.action.INSERT -t vnd.android.cursor.dir/event`.
 
 ## Pokretanje
 
@@ -113,6 +212,25 @@ cd apps/backoffice
 flutter run -d windows    # ili -d chrome --web-port 8081
 ```
 
+Mobilna se pokreće i na Windows-u, gde kalendar nije dostupan (platforma bez nativnog koda):
+
+```sh
+cd apps/mobile
+flutter run -d windows
+```
+
+Lokalna baza mobilne (drift) i plugin za kalendar (`plugins/calendar_event`) ne traže ništa posebno: `sqlite3` se ugrađuje pri gradnji, a plugin je član workspace-a i dolazi uz `flutter pub get`. Generisani fajlovi (`local_database.g.dart`, Pigeon) su u git-u; posle izmene tabela: `dart run build_runner build` u `apps/mobile`.
+
+### Testovi
+
+| Deo | Komanda | Napomena |
+|---|---|---|
+| zajednički paketi | `dart test -p vm,chrome` u `packages/domain`, `packages/use_cases`, `packages/blocs` | VM i Chrome |
+| mobilna | `flutter test` u `apps/mobile` | lažni podaci, bez servera |
+| server | `docker compose up -d db`, pa `dart test` u `apps/server` | traži pokrenutu bazu; test pravi svoju bazu `sapa_test` i migracije pokreće kroz `docker compose run migrate` |
+
+Serverski test proverava ključ, sukob i istu nameru: isti ključ dvaput, isti ključ sa drugim telom, otkazivanje posle odbijanja, otkazivanje posle potvrde i dva otkazivanja istog naloga.
+
 Prijava ostaje posle ponovnog pokretanja: token je u bezbednom skladištu platforme (Keystore, Keychain, Credential Manager), a u pregledaču u HttpOnly kolačiću. Lozinka se na uređaju ne čuva.
 
 ### Demo nalozi
@@ -138,4 +256,10 @@ Server isto pravilo proverava i kada poziv ne dolazi iz aplikacije. Primeri su z
 curl -X POST localhost:8080/api/v1/sessions -H "Content-Type: application/json" -d "{\"username\":\"vlasnik1\",\"password\":\"sapa-demo\"}"
 curl localhost:8080/api/v1/board                                                      # 401 sign-in-required
 curl -X POST localhost:8080/api/v1/orders/<id>/confirmation -H "Authorization: Bearer <token>"   # vlasnik: 403 not-allowed
+```
+
+Isto otkazivanje dvaput, sa istim ključem (`-i` prikazuje zaglavlja odgovora). Drugi odgovor je isti kao prvi, uz `Idempotent-Replayed: true`, a u bazi je jedno otkazivanje. Isti ključ sa drugim razlogom daje 422 `idempotency-key-reused`:
+
+```sh
+curl -i -X POST localhost:8080/api/v1/orders/<id>/cancellation -H "Authorization: Bearer <token>" -H "Idempotency-Key: 6f1c2a3e-1b2c-4d5e-8f90-123456789abc" -H "Content-Type: application/json" -d "{\"reason\":\"Promena plana.\"}"
 ```
