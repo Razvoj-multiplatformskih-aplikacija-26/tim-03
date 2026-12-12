@@ -20,6 +20,8 @@ dependencies:
     path: ../../packages/api_mapping
   blocs:
     path: ../../packages/blocs
+  calendar_event:
+    path: ../../plugins/calendar_event
   domain:
     path: ../../packages/domain
   drift: 2.34.4

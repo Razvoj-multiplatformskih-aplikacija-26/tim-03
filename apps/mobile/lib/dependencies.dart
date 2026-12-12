@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:use_cases/use_cases.dart';
 
+import 'data/calendar_order_events.dart';
 import 'data/fake_center.dart';
 import 'data/fake_sessions.dart';
 import 'data/local/local_database.dart';
@@ -17,6 +18,7 @@ final class AppDependencies {
     required this.pets,
     required this.center,
     required this.sessions,
+    required this.calendar,
     required this.clock,
   });
 
@@ -43,6 +45,7 @@ final class AppDependencies {
       pets: pets,
       center: HttpCenterRepository(api),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
+      calendar: const CalendarOrderEvents(),
       clock: clock,
     );
   }
@@ -55,6 +58,7 @@ final class AppDependencies {
       pets: fake,
       center: fake,
       sessions: FakeSessions(currentOwner, signedIn: signedIn),
+      calendar: const CalendarOrderEvents(),
       clock: clock,
     );
   }
@@ -68,5 +72,8 @@ final class AppDependencies {
 
   /// The signed-in owner comes from here, through SessionBloc, and never from the screens.
   final SessionRepository sessions;
+
+  /// The phone's calendar through the plugin; on a platform without native code it answers that it does not know.
+  final OrderCalendar calendar;
   final Clock clock;
 }
