@@ -90,4 +90,52 @@ void main() {
       expect(repository.orders, hasLength(1));
     });
   });
+
+  group('WatchMyOrders · RefreshMyOrders', () {
+    late InMemoryOrders repository;
+    late OnlineOrdersFeed feed;
+
+    setUp(() {
+      repository = InMemoryOrders(
+        clock: threeDaysBefore,
+        orders: [
+          orderAt(tuesdayTen.add(const Duration(days: 2)), id: 'o-late'),
+          orderAt(tuesdayTen, id: 'o-other', ownerId: otherOwner.id),
+          orderAt(tuesdayTen, id: 'o-early'),
+        ],
+      );
+      feed = OnlineOrdersFeed(orders: repository, pets: InMemoryPets([rex]), clock: threeDaysBefore);
+    });
+
+    test('emits null while the owner has not been refreshed', () async {
+      expect(await WatchMyOrders(feed: feed)(owner.id).first, isNull);
+    });
+
+    test('a refresh delivers the owner\'s orders earliest first, the pets and the time of the refresh', () async {
+      final snapshots = WatchMyOrders(feed: feed)(owner.id);
+      final refreshed = snapshots.firstWhere((snapshot) => snapshot != null);
+      await RefreshMyOrders(feed: feed)(owner.id);
+      final snapshot = (await refreshed)!;
+      expect([for (final order in snapshot.orders) order.id.value], ['o-early', 'o-late']);
+      expect(snapshot.pets, [rex]);
+      expect(snapshot.refreshedAt, threeDaysBefore.now());
+    });
+
+    test('a refresh of another owner does not reach this owner', () async {
+      final seen = <OrdersSnapshot?>[];
+      final subscription = WatchMyOrders(feed: feed)(owner.id).listen(seen.add);
+      await RefreshMyOrders(feed: feed)(otherOwner.id);
+      await pumpEventQueue();
+      await subscription.cancel();
+      expect(seen, [null]);
+    });
+
+    test('a failed refresh throws and keeps the last snapshot', () async {
+      await RefreshMyOrders(feed: feed)(owner.id);
+      repository.failing = true;
+      await expectLater(RefreshMyOrders(feed: feed)(owner.id), throwsA(isA<RepositoryException>()));
+      final snapshot = await WatchMyOrders(feed: feed)(owner.id).first;
+      expect(snapshot?.orders, hasLength(2));
+    });
+  });
 }
