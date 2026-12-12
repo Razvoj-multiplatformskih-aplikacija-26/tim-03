@@ -7,6 +7,7 @@ import 'package:ui/ui.dart';
 
 import '../data/fake_center.dart';
 import '../dependencies.dart';
+import 'connection_status.dart';
 import 'log_out_button.dart';
 
 typedef _Group = (String title, List<ServiceOrder> orders);
@@ -52,7 +53,7 @@ class MyOrdersScreen extends StatelessWidget {
           length: 2,
           child: Scaffold(
             appBar: AppBar(
-              title: const Text('Moji nalozi'),
+              title: const TitleWithConnection('Moji nalozi'),
               actions: [
                 IconButton(
                   tooltip: 'Osveži',

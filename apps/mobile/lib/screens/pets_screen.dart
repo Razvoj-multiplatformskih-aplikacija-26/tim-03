@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
 
+import 'connection_status.dart';
 import 'log_out_button.dart';
 import 'my_orders_screen.dart' show refreshMyOrders;
 
@@ -14,7 +15,7 @@ class PetsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Moji ljubimci'), actions: const [LogOutButton()]),
+      appBar: AppBar(title: const TitleWithConnection('Moji ljubimci'), actions: const [LogOutButton()]),
       body: BlocBuilder<MyOrdersBloc, MyOrdersState>(
         builder: (context, state) => switch (state) {
           MyOrdersSignedOut() || MyOrdersLoading() => Center(
