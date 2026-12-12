@@ -3,6 +3,7 @@ import 'package:domain/domain.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
+import 'package:use_cases/use_cases.dart';
 
 import 'order_queue.dart';
 
@@ -11,21 +12,35 @@ class OrderDetailScreen extends StatelessWidget {
 
   final OrderId id;
 
+  // An opened calendar is the answer itself, so only the cases where nothing opened get a message.
+  void _showCalendarNotice(BuildContext context, OrderCalendarState state) {
+    final message = switch (state) {
+      OrderCalendarFinished(outcome: CalendarOutcome.notSupported || CalendarOutcome.unknown) =>
+        'Kalendar nije dostupan na ovom uređaju.',
+      OrderCalendarFailed() => 'Termin nije dodat. Pokušajte ponovo.',
+      _ => null,
+    };
+    if (message != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = context.watch<SessionBloc>().state;
-    return BlocBuilder<MyOrdersBloc, MyOrdersState>(
-      builder: (context, state) => switch (state) {
-        MyOrdersSignedOut() || MyOrdersLoading() => const _Loading(),
-        MyOrdersFailure() => const _NotFound(),
-        MyOrdersLoaded() => switch (state.byId(id)) {
-          final order? when session is SignedIn && AccessPolicy.canView(session.user, order) => _DetailBody(
-            order: order,
-            state: state,
-          ),
-          _ => const _NotFound(),
+    return BlocListener<OrderCalendarBloc, OrderCalendarState>(
+      listener: _showCalendarNotice,
+      child: BlocBuilder<MyOrdersBloc, MyOrdersState>(
+        builder: (context, state) => switch (state) {
+          MyOrdersSignedOut() || MyOrdersLoading() => const _Loading(),
+          MyOrdersFailure() => const _NotFound(),
+          MyOrdersLoaded() => switch (state.byId(id)) {
+            final order? when session is SignedIn && AccessPolicy.canView(session.user, order) => _DetailBody(
+              order: order,
+              state: state,
+            ),
+            _ => const _NotFound(),
+          },
         },
-      },
+      ),
     );
   }
 }
@@ -140,6 +155,7 @@ class _DetailBody extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final pet = state.petOf(order);
+    final calendar = context.watch<OrderCalendarBloc>();
     final note = order.note;
     final rows = [
       if (pet != null)
@@ -198,6 +214,19 @@ class _DetailBody extends StatelessWidget {
                   ],
                 ),
               ),
+              if (calendar.offersFor(order)) ...[
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: calendar.state is OrderCalendarAdding
+                        ? null
+                        : () => calendar.add(OrderCalendarRequested(order, pet: pet)),
+                    icon: const Icon(Icons.event_available_outlined),
+                    label: const Text('Dodaj u kalendar'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

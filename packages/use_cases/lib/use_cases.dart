@@ -1,3 +1,4 @@
+export 'src/add_order_to_calendar.dart';
 export 'src/cancel_order.dart';
 export 'src/center_board.dart';
 export 'src/clock.dart';
@@ -12,6 +13,7 @@ export 'src/order_request.dart';
 export 'src/place_order.dart';
 export 'src/ports/board_repository.dart';
 export 'src/ports/center_repository.dart';
+export 'src/ports/order_calendar.dart';
 export 'src/ports/order_repository.dart';
 export 'src/ports/orders_feed.dart';
 export 'src/ports/pet_repository.dart';

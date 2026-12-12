@@ -106,3 +106,17 @@ final class QueuedFeed implements OrdersFeed {
   @override
   Future<void> acknowledge(String changeKey) async => acknowledged.add(changeKey);
 }
+
+/// A calendar that gives every order the same [answer] and remembers what it was given.
+final class RecordedCalendar implements OrderCalendar {
+  RecordedCalendar(this.answer);
+
+  final CalendarOutcome answer;
+  final added = <(OrderId, Pet?)>[];
+
+  @override
+  Future<CalendarOutcome> add(ServiceOrder order, {Pet? pet}) async {
+    added.add((order.id, pet));
+    return answer;
+  }
+}

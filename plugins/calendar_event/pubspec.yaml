@@ -1,0 +1,36 @@
+name: calendar_event
+description: Opens the phone's calendar with a new event filled in, so the owner saves it there. Only Android has native code; every other platform answers that it does not know.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.38.0'
+resolution: workspace
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
+
+dev_dependencies:
+  pigeon: 27.3.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: rs.raf.tim03.calendar_event
+        pluginClass: CalendarEventPlugin
+      ios:
+        dartPluginClass: UnknownCalendar
+      macos:
+        dartPluginClass: UnknownCalendar
+      windows:
+        dartPluginClass: UnknownCalendar
+      linux:
+        dartPluginClass: UnknownCalendar
+      web:
+        pluginClass: UnknownCalendarWeb
+        fileName: src/unknown_calendar_web.dart
