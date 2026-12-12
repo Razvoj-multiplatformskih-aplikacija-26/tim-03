@@ -40,13 +40,34 @@ class SignedInUsers extends Table {
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [StoredOrders, StoredPets, Refreshes, SignedInUsers])
+/// Changes of status made on the device, sent to the server oldest first. Every attempt carries the same
+/// [idempotencyKey]. A change the server refused keeps its [problem] (a `ProblemDto` JSON) until the owner has seen it.
+class Outbox extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get idempotencyKey => text().unique()();
+  TextColumn get ownerId => text()();
+  TextColumn get orderId => text()();
+
+  /// The intended status as an `OrderStatusDto` JSON contract, with its reason.
+  TextColumn get change => text()();
+  TextColumn get problem => text().nullable()();
+}
+
+@DriftDatabase(tables: [StoredOrders, StoredPets, Refreshes, SignedInUsers, Outbox])
 class LocalDatabase extends _$LocalDatabase {
   LocalDatabase(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) await migrator.createTable(outbox);
+    },
+  );
+
+  /// The queue stays: an owner who signs in again still has the cancellations made before signing out.
   Future<void> clearCache() => transaction(() async {
     await delete(storedOrders).go();
     await delete(storedPets).go();
