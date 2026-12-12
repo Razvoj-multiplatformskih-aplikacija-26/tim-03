@@ -25,6 +25,7 @@ void main() {
     return MyOrdersBloc(
       watchMyOrders: WatchMyOrders(feed: feed),
       refreshMyOrders: RefreshMyOrders(feed: feed),
+      acknowledgeRejection: AcknowledgeRejection(feed: feed),
       cancelOrder: CancelOrder(orders: repository, clock: clock),
       clock: clock,
     );

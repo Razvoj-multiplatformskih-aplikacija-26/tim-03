@@ -15,6 +15,7 @@ final class MyOrdersBloc extends Bloc<MyOrdersEvent, MyOrdersState> {
   MyOrdersBloc({
     required this.watchMyOrders,
     required this.refreshMyOrders,
+    required this.acknowledgeRejection,
     required this.cancelOrder,
     required this.clock,
     this.refreshEvery,
@@ -41,10 +42,13 @@ final class MyOrdersBloc extends Bloc<MyOrdersEvent, MyOrdersState> {
       final current = state;
       if (current is MyOrdersLoaded && current.notice != null) emit(current.copyWith(notice: () => null));
     });
+    // The feed delivers the queue without the refusal once it is gone.
+    on<MyOrdersRejectionAcknowledged>((event, emit) => acknowledgeRejection(event.changeKey));
   }
 
   final WatchMyOrders watchMyOrders;
   final RefreshMyOrders refreshMyOrders;
+  final AcknowledgeRejection acknowledgeRejection;
   final CancelOrder cancelOrder;
   final Clock clock;
 
@@ -91,6 +95,8 @@ final class MyOrdersBloc extends Bloc<MyOrdersEvent, MyOrdersState> {
         cancellable: cancellable,
         tooLateToCancel: tooLateToCancel,
         refreshedAt: snapshot.refreshedAt,
+        pending: snapshot.pending,
+        rejections: snapshot.rejections,
       ),
       MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => MyOrdersLoaded(
         orders: snapshot.orders,
@@ -100,6 +106,8 @@ final class MyOrdersBloc extends Bloc<MyOrdersEvent, MyOrdersState> {
         tooLateToCancel: tooLateToCancel,
         refreshedAt: snapshot.refreshedAt,
         refreshFailure: current is MyOrdersFailure ? current.cause : null,
+        pending: snapshot.pending,
+        rejections: snapshot.rejections,
       ),
     });
   }

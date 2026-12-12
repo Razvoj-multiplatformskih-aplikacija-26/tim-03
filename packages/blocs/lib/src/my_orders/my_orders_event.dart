@@ -50,3 +50,10 @@ final class OrderCancellationRequested extends MyOrdersEvent {
 final class MyOrdersNoticeAcknowledged extends MyOrdersEvent {
   const MyOrdersNoticeAcknowledged();
 }
+
+/// The owner has seen why the server refused the change with [changeKey].
+final class MyOrdersRejectionAcknowledged extends MyOrdersEvent {
+  const MyOrdersRejectionAcknowledged(this.changeKey);
+
+  final String changeKey;
+}

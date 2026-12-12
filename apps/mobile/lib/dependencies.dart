@@ -35,7 +35,8 @@ final class AppDependencies {
       ),
     );
     final pets = HttpPetRepository(api);
-    final orders = LocalFirstOrders(orders: HttpOrderRepository(api), pets: pets, database: database, clock: clock);
+    final server = HttpOrderRepository(api);
+    final orders = LocalFirstOrders(orders: server, pets: pets, sender: server, database: database, clock: clock);
     return AppDependencies(
       orders: orders,
       feed: orders,

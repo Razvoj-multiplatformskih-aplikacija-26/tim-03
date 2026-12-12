@@ -795,6 +795,354 @@ class SignedInUsersCompanion extends UpdateCompanion<SignedInUser> {
   }
 }
 
+class $OutboxTable extends Outbox with TableInfo<$OutboxTable, OutboxData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OutboxTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('PRIMARY KEY AUTOINCREMENT'),
+  );
+  static const VerificationMeta _idempotencyKeyMeta = const VerificationMeta('idempotencyKey');
+  @override
+  late final GeneratedColumn<String> idempotencyKey = GeneratedColumn<String>(
+    'idempotency_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta('ownerId');
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _orderIdMeta = const VerificationMeta('orderId');
+  @override
+  late final GeneratedColumn<String> orderId = GeneratedColumn<String>(
+    'order_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _changeMeta = const VerificationMeta('change');
+  @override
+  late final GeneratedColumn<String> change = GeneratedColumn<String>(
+    'change',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _problemMeta = const VerificationMeta('problem');
+  @override
+  late final GeneratedColumn<String> problem = GeneratedColumn<String>(
+    'problem',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, idempotencyKey, ownerId, orderId, change, problem];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'outbox';
+  @override
+  VerificationContext validateIntegrity(Insertable<OutboxData> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('idempotency_key')) {
+      context.handle(
+        _idempotencyKeyMeta,
+        idempotencyKey.isAcceptableOrUnknown(data['idempotency_key']!, _idempotencyKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_idempotencyKeyMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(_ownerIdMeta, ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta));
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('order_id')) {
+      context.handle(_orderIdMeta, orderId.isAcceptableOrUnknown(data['order_id']!, _orderIdMeta));
+    } else if (isInserting) {
+      context.missing(_orderIdMeta);
+    }
+    if (data.containsKey('change')) {
+      context.handle(_changeMeta, change.isAcceptableOrUnknown(data['change']!, _changeMeta));
+    } else if (isInserting) {
+      context.missing(_changeMeta);
+    }
+    if (data.containsKey('problem')) {
+      context.handle(_problemMeta, problem.isAcceptableOrUnknown(data['problem']!, _problemMeta));
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OutboxData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OutboxData(
+      id: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}id'])!,
+      idempotencyKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}idempotency_key'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}owner_id'])!,
+      orderId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}order_id'])!,
+      change: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}change'])!,
+      problem: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}problem']),
+    );
+  }
+
+  @override
+  $OutboxTable createAlias(String alias) {
+    return $OutboxTable(attachedDatabase, alias);
+  }
+}
+
+class OutboxData extends DataClass implements Insertable<OutboxData> {
+  final int id;
+  final String idempotencyKey;
+  final String ownerId;
+  final String orderId;
+
+  /// The intended status as an `OrderStatusDto` JSON contract, with its reason.
+  final String change;
+  final String? problem;
+  const OutboxData({
+    required this.id,
+    required this.idempotencyKey,
+    required this.ownerId,
+    required this.orderId,
+    required this.change,
+    this.problem,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['idempotency_key'] = Variable<String>(idempotencyKey);
+    map['owner_id'] = Variable<String>(ownerId);
+    map['order_id'] = Variable<String>(orderId);
+    map['change'] = Variable<String>(change);
+    if (!nullToAbsent || problem != null) {
+      map['problem'] = Variable<String>(problem);
+    }
+    return map;
+  }
+
+  OutboxCompanion toCompanion(bool nullToAbsent) {
+    return OutboxCompanion(
+      id: Value(id),
+      idempotencyKey: Value(idempotencyKey),
+      ownerId: Value(ownerId),
+      orderId: Value(orderId),
+      change: Value(change),
+      problem: problem == null && nullToAbsent ? const Value.absent() : Value(problem),
+    );
+  }
+
+  factory OutboxData.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OutboxData(
+      id: serializer.fromJson<int>(json['id']),
+      idempotencyKey: serializer.fromJson<String>(json['idempotencyKey']),
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      orderId: serializer.fromJson<String>(json['orderId']),
+      change: serializer.fromJson<String>(json['change']),
+      problem: serializer.fromJson<String?>(json['problem']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'idempotencyKey': serializer.toJson<String>(idempotencyKey),
+      'ownerId': serializer.toJson<String>(ownerId),
+      'orderId': serializer.toJson<String>(orderId),
+      'change': serializer.toJson<String>(change),
+      'problem': serializer.toJson<String?>(problem),
+    };
+  }
+
+  OutboxData copyWith({
+    int? id,
+    String? idempotencyKey,
+    String? ownerId,
+    String? orderId,
+    String? change,
+    Value<String?> problem = const Value.absent(),
+  }) => OutboxData(
+    id: id ?? this.id,
+    idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+    ownerId: ownerId ?? this.ownerId,
+    orderId: orderId ?? this.orderId,
+    change: change ?? this.change,
+    problem: problem.present ? problem.value : this.problem,
+  );
+  OutboxData copyWithCompanion(OutboxCompanion data) {
+    return OutboxData(
+      id: data.id.present ? data.id.value : this.id,
+      idempotencyKey: data.idempotencyKey.present ? data.idempotencyKey.value : this.idempotencyKey,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      orderId: data.orderId.present ? data.orderId.value : this.orderId,
+      change: data.change.present ? data.change.value : this.change,
+      problem: data.problem.present ? data.problem.value : this.problem,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxData(')
+          ..write('id: $id, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('orderId: $orderId, ')
+          ..write('change: $change, ')
+          ..write('problem: $problem')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, idempotencyKey, ownerId, orderId, change, problem);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OutboxData &&
+          other.id == this.id &&
+          other.idempotencyKey == this.idempotencyKey &&
+          other.ownerId == this.ownerId &&
+          other.orderId == this.orderId &&
+          other.change == this.change &&
+          other.problem == this.problem);
+}
+
+class OutboxCompanion extends UpdateCompanion<OutboxData> {
+  final Value<int> id;
+  final Value<String> idempotencyKey;
+  final Value<String> ownerId;
+  final Value<String> orderId;
+  final Value<String> change;
+  final Value<String?> problem;
+  const OutboxCompanion({
+    this.id = const Value.absent(),
+    this.idempotencyKey = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.orderId = const Value.absent(),
+    this.change = const Value.absent(),
+    this.problem = const Value.absent(),
+  });
+  OutboxCompanion.insert({
+    this.id = const Value.absent(),
+    required String idempotencyKey,
+    required String ownerId,
+    required String orderId,
+    required String change,
+    this.problem = const Value.absent(),
+  }) : idempotencyKey = Value(idempotencyKey),
+       ownerId = Value(ownerId),
+       orderId = Value(orderId),
+       change = Value(change);
+  static Insertable<OutboxData> custom({
+    Expression<int>? id,
+    Expression<String>? idempotencyKey,
+    Expression<String>? ownerId,
+    Expression<String>? orderId,
+    Expression<String>? change,
+    Expression<String>? problem,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (idempotencyKey != null) 'idempotency_key': idempotencyKey,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (orderId != null) 'order_id': orderId,
+      if (change != null) 'change': change,
+      if (problem != null) 'problem': problem,
+    });
+  }
+
+  OutboxCompanion copyWith({
+    Value<int>? id,
+    Value<String>? idempotencyKey,
+    Value<String>? ownerId,
+    Value<String>? orderId,
+    Value<String>? change,
+    Value<String?>? problem,
+  }) {
+    return OutboxCompanion(
+      id: id ?? this.id,
+      idempotencyKey: idempotencyKey ?? this.idempotencyKey,
+      ownerId: ownerId ?? this.ownerId,
+      orderId: orderId ?? this.orderId,
+      change: change ?? this.change,
+      problem: problem ?? this.problem,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (idempotencyKey.present) {
+      map['idempotency_key'] = Variable<String>(idempotencyKey.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (orderId.present) {
+      map['order_id'] = Variable<String>(orderId.value);
+    }
+    if (change.present) {
+      map['change'] = Variable<String>(change.value);
+    }
+    if (problem.present) {
+      map['problem'] = Variable<String>(problem.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OutboxCompanion(')
+          ..write('id: $id, ')
+          ..write('idempotencyKey: $idempotencyKey, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('orderId: $orderId, ')
+          ..write('change: $change, ')
+          ..write('problem: $problem')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$LocalDatabase extends GeneratedDatabase {
   _$LocalDatabase(QueryExecutor e) : super(e);
   $LocalDatabaseManager get managers => $LocalDatabaseManager(this);
@@ -802,10 +1150,11 @@ abstract class _$LocalDatabase extends GeneratedDatabase {
   late final $StoredPetsTable storedPets = $StoredPetsTable(this);
   late final $RefreshesTable refreshes = $RefreshesTable(this);
   late final $SignedInUsersTable signedInUsers = $SignedInUsersTable(this);
+  late final $OutboxTable outbox = $OutboxTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [storedOrders, storedPets, refreshes, signedInUsers];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [storedOrders, storedPets, refreshes, signedInUsers, outbox];
   @override
   DriftDatabaseOptions get options => const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
@@ -1257,6 +1606,172 @@ typedef $$SignedInUsersTableProcessedTableManager =
       SignedInUser,
       PrefetchHooks Function()
     >;
+typedef $$OutboxTableCreateCompanionBuilder = OutboxCompanion Function({
+  Value<int> id,
+  required String idempotencyKey,
+  required String ownerId,
+  required String orderId,
+  required String change,
+  Value<String?> problem,
+});
+typedef $$OutboxTableUpdateCompanionBuilder = OutboxCompanion Function({
+  Value<int> id,
+  Value<String> idempotencyKey,
+  Value<String> ownerId,
+  Value<String> orderId,
+  Value<String> change,
+  Value<String?> problem,
+});
+
+class $$OutboxTableFilterComposer extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get idempotencyKey =>
+      $composableBuilder(column: $table.idempotencyKey, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get orderId =>
+      $composableBuilder(column: $table.orderId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get change =>
+      $composableBuilder(column: $table.change, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get problem =>
+      $composableBuilder(column: $table.problem, builder: (column) => ColumnFilters(column));
+}
+
+class $$OutboxTableOrderingComposer extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get idempotencyKey =>
+      $composableBuilder(column: $table.idempotencyKey, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get orderId =>
+      $composableBuilder(column: $table.orderId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get change =>
+      $composableBuilder(column: $table.change, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get problem =>
+      $composableBuilder(column: $table.problem, builder: (column) => ColumnOrderings(column));
+}
+
+class $$OutboxTableAnnotationComposer extends Composer<_$LocalDatabase, $OutboxTable> {
+  $$OutboxTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get idempotencyKey =>
+      $composableBuilder(column: $table.idempotencyKey, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId => $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get orderId => $composableBuilder(column: $table.orderId, builder: (column) => column);
+
+  GeneratedColumn<String> get change => $composableBuilder(column: $table.change, builder: (column) => column);
+
+  GeneratedColumn<String> get problem => $composableBuilder(column: $table.problem, builder: (column) => column);
+}
+
+class $$OutboxTableTableManager
+    extends
+        RootTableManager<
+          _$LocalDatabase,
+          $OutboxTable,
+          OutboxData,
+          $$OutboxTableFilterComposer,
+          $$OutboxTableOrderingComposer,
+          $$OutboxTableAnnotationComposer,
+          $$OutboxTableCreateCompanionBuilder,
+          $$OutboxTableUpdateCompanionBuilder,
+          (OutboxData, BaseReferences<_$LocalDatabase, $OutboxTable, OutboxData>),
+          OutboxData,
+          PrefetchHooks Function()
+        > {
+  $$OutboxTableTableManager(_$LocalDatabase db, $OutboxTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$OutboxTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$OutboxTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$OutboxTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> idempotencyKey = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
+                Value<String> orderId = const Value.absent(),
+                Value<String> change = const Value.absent(),
+                Value<String?> problem = const Value.absent(),
+              }) => OutboxCompanion(
+                id: id,
+                idempotencyKey: idempotencyKey,
+                ownerId: ownerId,
+                orderId: orderId,
+                change: change,
+                problem: problem,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String idempotencyKey,
+                required String ownerId,
+                required String orderId,
+                required String change,
+                Value<String?> problem = const Value.absent(),
+              }) => OutboxCompanion.insert(
+                id: id,
+                idempotencyKey: idempotencyKey,
+                ownerId: ownerId,
+                orderId: orderId,
+                change: change,
+                problem: problem,
+              ),
+          withReferenceMapper: (p0) => p0.map((e) => (e.readTable(table), BaseReferences(db, table, e))).toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OutboxTableProcessedTableManager =
+    ProcessedTableManager<
+      _$LocalDatabase,
+      $OutboxTable,
+      OutboxData,
+      $$OutboxTableFilterComposer,
+      $$OutboxTableOrderingComposer,
+      $$OutboxTableAnnotationComposer,
+      $$OutboxTableCreateCompanionBuilder,
+      $$OutboxTableUpdateCompanionBuilder,
+      (OutboxData, BaseReferences<_$LocalDatabase, $OutboxTable, OutboxData>),
+      OutboxData,
+      PrefetchHooks Function()
+    >;
 
 class $LocalDatabaseManager {
   final _$LocalDatabase _db;
@@ -1265,4 +1780,5 @@ class $LocalDatabaseManager {
   $$StoredPetsTableTableManager get storedPets => $$StoredPetsTableTableManager(_db, _db.storedPets);
   $$RefreshesTableTableManager get refreshes => $$RefreshesTableTableManager(_db, _db.refreshes);
   $$SignedInUsersTableTableManager get signedInUsers => $$SignedInUsersTableTableManager(_db, _db.signedInUsers);
+  $$OutboxTableTableManager get outbox => $$OutboxTableTableManager(_db, _db.outbox);
 }

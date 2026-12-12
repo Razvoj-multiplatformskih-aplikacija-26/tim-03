@@ -32,6 +32,7 @@ class _SapaAppState extends State<SapaApp> {
   late final MyOrdersBloc _orders = MyOrdersBloc(
     watchMyOrders: WatchMyOrders(feed: _dependencies.feed),
     refreshMyOrders: RefreshMyOrders(feed: _dependencies.feed),
+    acknowledgeRejection: AcknowledgeRejection(feed: _dependencies.feed),
     cancelOrder: CancelOrder(orders: _dependencies.orders, clock: _dependencies.clock),
     clock: _dependencies.clock,
     refreshEvery: const Duration(seconds: 30),

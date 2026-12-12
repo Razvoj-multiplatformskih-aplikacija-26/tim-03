@@ -18,6 +18,7 @@ void main() {
     final bloc = MyOrdersBloc(
       watchMyOrders: WatchMyOrders(feed: feed),
       refreshMyOrders: RefreshMyOrders(feed: feed),
+      acknowledgeRejection: AcknowledgeRejection(feed: feed),
       cancelOrder: CancelOrder(orders: repository, clock: clock),
       clock: clock,
     )..add(const MyOrdersOwnerChanged(owner));

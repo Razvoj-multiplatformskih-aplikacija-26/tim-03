@@ -138,4 +138,36 @@ void main() {
       expect(snapshot?.orders, hasLength(2));
     });
   });
+
+  group('the queue in the feed · AcknowledgeRejection', () {
+    final rejection = RejectedChange(
+      key: 'key-1',
+      orderId: const OrderId('o-late'),
+      intended: Cancelled(reason: '', cancelledBy: owner.id, at: tuesdayTen),
+      reason: const CancellationTooLate(notice: cancellationNotice),
+    );
+    final queued = OrdersSnapshot(
+      orders: [
+        orderAt(tuesdayTen.add(const Duration(days: 2)), id: 'o-late'),
+        orderAt(tuesdayTen, id: 'o-early'),
+      ],
+      pets: [rex],
+      refreshedAt: tuesdayTen,
+      pending: {const OrderId('o-early')},
+      rejections: [rejection],
+    );
+
+    test('WatchMyOrders keeps the waiting orders and the refusals while it sorts the orders', () async {
+      final snapshot = (await WatchMyOrders(feed: QueuedFeed(queued))(owner.id).first)!;
+      expect([for (final order in snapshot.orders) order.id.value], ['o-early', 'o-late']);
+      expect(snapshot.pending, {const OrderId('o-early')});
+      expect(snapshot.rejections, [rejection]);
+    });
+
+    test('passes the key of the refusal the owner has seen to the feed', () async {
+      final feed = QueuedFeed(queued);
+      await AcknowledgeRejection(feed: feed)('key-1');
+      expect(feed.acknowledged, ['key-1']);
+    });
+  });
 }

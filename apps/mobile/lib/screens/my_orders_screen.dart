@@ -9,6 +9,7 @@ import '../data/fake_center.dart';
 import '../dependencies.dart';
 import 'connection_status.dart';
 import 'log_out_button.dart';
+import 'order_queue.dart';
 
 typedef _Group = (String title, List<ServiceOrder> orders);
 
@@ -78,7 +79,7 @@ class MyOrdersScreen extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: const Text('Zakaži uslugu'),
             ),
-            body: switch (state) {
+            body: _withRejections(state, switch (state) {
               MyOrdersSignedOut() || MyOrdersLoading() => Center(
                 child: Semantics(label: 'Učitavanje naloga', child: const CircularProgressIndicator()),
               ),
@@ -112,13 +113,24 @@ class MyOrdersScreen extends StatelessWidget {
                         onSelected: (id) => bloc.add(MyOrdersPetFilterChanged(id)),
                       ),
               ),
-            },
+            }),
           ),
         );
       },
     );
   }
 }
+
+/// The bars for refused changes stay above the list, whichever tab is open.
+Widget _withRejections(MyOrdersState state, Widget body) => switch (state) {
+  MyOrdersLoaded(rejections: [_, ...]) => Column(
+    children: [
+      RejectedChanges(state: state),
+      Expanded(child: body),
+    ],
+  ),
+  _ => body,
+};
 
 class _LoadedBody extends StatelessWidget {
   const _LoadedBody({required this.state, required this.filter});
@@ -137,6 +149,7 @@ class _LoadedBody extends StatelessWidget {
           filter: filter,
           groups: _currentGroups(state.current, now: state.now),
           petOf: state.petOf,
+          isWaiting: state.isWaiting,
           emptyText: 'Nema aktuelnih naloga$forPet.',
         ),
         _OrderList(
@@ -144,6 +157,7 @@ class _LoadedBody extends StatelessWidget {
           filter: filter,
           groups: _historyGroups(state.history),
           petOf: state.petOf,
+          isWaiting: state.isWaiting,
           emptyText: 'Nema prethodnih naloga$forPet.',
         ),
       ],
@@ -228,12 +242,14 @@ class _OrderList extends StatelessWidget {
     required this.filter,
     required this.groups,
     required this.petOf,
+    required this.isWaiting,
     required this.emptyText,
   });
 
   final Widget? filter;
   final List<_Group> groups;
   final Pet? Function(ServiceOrder order) petOf;
+  final bool Function(ServiceOrder order) isWaiting;
   final String emptyText;
 
   @override
@@ -262,7 +278,7 @@ class _OrderList extends StatelessWidget {
                 ),
               for (final (title, orders) in filled) ...[
                 _SectionTitle(title, count: orders.length),
-                for (final order in orders) _OrderTile(order: order, pet: petOf(order)),
+                for (final order in orders) _OrderTile(order: order, pet: petOf(order), waiting: isWaiting(order)),
               ],
             ],
           ),
@@ -273,25 +289,34 @@ class _OrderList extends StatelessWidget {
 }
 
 class _OrderTile extends StatelessWidget {
-  const _OrderTile({required this.order, required this.pet});
+  const _OrderTile({required this.order, required this.pet, required this.waiting});
 
   final ServiceOrder order;
   final Pet? pet;
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: _OrderCard(order: order, pet: pet, onOpen: () => context.push('/orders/${order.id.value}')),
+      child: _OrderCard(
+        order: order,
+        pet: pet,
+        waiting: waiting,
+        onOpen: () => context.push('/orders/${order.id.value}'),
+      ),
     );
   }
 }
 
 class _OrderCard extends StatelessWidget {
-  const _OrderCard({required this.order, required this.pet, required this.onOpen});
+  const _OrderCard({required this.order, required this.pet, required this.waiting, required this.onOpen});
 
   final ServiceOrder order;
   final Pet? pet;
+
+  /// The order's cancellation is still in the queue on the phone.
+  final bool waiting;
   final VoidCallback onOpen;
 
   @override
@@ -341,6 +366,7 @@ class _OrderCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 10),
                       StatusBadge(status: order.status, service: order.service),
+                      if (waiting) ...[const SizedBox(height: 6), const WaitingNote()],
                       if (reason != null) ...[
                         const SizedBox(height: 6),
                         Text(

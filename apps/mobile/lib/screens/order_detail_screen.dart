@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
 
+import 'order_queue.dart';
+
 class OrderDetailScreen extends StatelessWidget {
   const OrderDetailScreen({super.key, required this.id});
 
@@ -179,6 +181,7 @@ class _DetailBody extends StatelessWidget {
                         ],
                         const SizedBox(height: 10),
                         StatusBadge(status: order.status, service: order.service),
+                        if (state.isWaiting(order)) ...[const SizedBox(height: 8), const WaitingNote()],
                       ],
                     ),
                   ),
