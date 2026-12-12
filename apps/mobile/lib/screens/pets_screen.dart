@@ -27,7 +27,7 @@ class PetsScreen extends StatelessWidget {
               onRetry: () => context.read<MyOrdersBloc>().add(const MyOrdersRequested()),
             ),
           ),
-          MyOrdersEmpty(:final pets) || MyOrdersLoaded(:final pets) => RefreshIndicator(
+          MyOrdersLoaded(:final pets) => RefreshIndicator(
             onRefresh: () => refreshMyOrders(context),
             child: Center(
               child: ConstrainedBox(
@@ -55,7 +55,7 @@ class PetsScreen extends StatelessWidget {
 
 int _activeOrders(MyOrdersState state, Pet pet) => switch (state) {
   MyOrdersLoaded(:final orders) => orders.where((order) => order.petId == pet.id && order.isActive).length,
-  MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => 0,
+  MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => 0,
 };
 
 class _PetCard extends StatelessWidget {

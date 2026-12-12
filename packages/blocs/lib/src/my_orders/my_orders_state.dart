@@ -30,15 +30,7 @@ final class MyOrdersFailure extends MyOrdersState {
   String toString() => 'MyOrdersFailure($cause)';
 }
 
-final class MyOrdersEmpty extends MyOrdersState {
-  const MyOrdersEmpty(this.pets);
-
-  final List<Pet> pets;
-
-  @override
-  List<Object?> get props => [pets];
-}
-
+/// What the device stores for the owner; [orders] may be empty.
 final class MyOrdersLoaded extends MyOrdersState {
   const MyOrdersLoaded({
     required this.orders,
@@ -46,6 +38,8 @@ final class MyOrdersLoaded extends MyOrdersState {
     required this.now,
     required this.cancellable,
     required this.tooLateToCancel,
+    required this.refreshedAt,
+    this.refreshFailure,
     this.petFilter,
     this.cancellingId,
     this.notice,
@@ -61,6 +55,12 @@ final class MyOrdersLoaded extends MyOrdersState {
 
   final Set<OrderId> tooLateToCancel;
 
+  /// When the server last answered; what is shown is as old as this.
+  final DateTime refreshedAt;
+
+  /// Why the last refresh failed; null once one succeeds.
+  final Object? refreshFailure;
+
   final PetId? petFilter;
 
   final OrderId? cancellingId;
@@ -68,11 +68,23 @@ final class MyOrdersLoaded extends MyOrdersState {
   final MyOrdersNotice? notice;
 
   @override
-  List<Object?> get props => [orders, pets, now, cancellable, tooLateToCancel, petFilter, cancellingId, notice];
+  List<Object?> get props => [
+    orders,
+    pets,
+    now,
+    cancellable,
+    tooLateToCancel,
+    refreshedAt,
+    refreshFailure,
+    petFilter,
+    cancellingId,
+    notice,
+  ];
 
   @override
   String toString() => [
     'MyOrdersLoaded(${orders.length} orders',
+    if (refreshFailure != null) ', not refreshed',
     if (petFilter case final petId?) ', pet ${petId.value}',
     if (cancellingId case final id?) ', cancelling ${id.value}',
     if (notice case final notice?) ', ${notice.runtimeType}',
@@ -108,34 +120,29 @@ final class MyOrdersLoaded extends MyOrdersState {
 
   bool isCancelling(ServiceOrder order) => cancellingId == order.id;
 
-  MyOrdersLoaded withPetFilter(PetId? petFilter) => MyOrdersLoaded(
-    orders: orders,
-    pets: pets,
-    now: now,
-    cancellable: cancellable,
-    tooLateToCancel: tooLateToCancel,
-    petFilter: petFilter,
-    cancellingId: cancellingId,
-  );
-
-  MyOrdersLoaded withCancelling(OrderId id) => MyOrdersLoaded(
-    orders: orders,
-    pets: pets,
-    now: now,
-    cancellable: cancellable,
-    tooLateToCancel: tooLateToCancel,
-    petFilter: petFilter,
-    cancellingId: id,
-  );
-
-  MyOrdersLoaded withNotice(MyOrdersNotice? notice) => MyOrdersLoaded(
-    orders: orders,
-    pets: pets,
-    now: now,
-    cancellable: cancellable,
-    tooLateToCancel: tooLateToCancel,
-    petFilter: petFilter,
-    notice: notice,
+  /// Nullable fields take a function, so that null can be set: `copyWith(notice: () => null)`.
+  MyOrdersLoaded copyWith({
+    List<ServiceOrder>? orders,
+    List<Pet>? pets,
+    DateTime? now,
+    Set<OrderId>? cancellable,
+    Set<OrderId>? tooLateToCancel,
+    DateTime? refreshedAt,
+    Object? Function()? refreshFailure,
+    PetId? Function()? petFilter,
+    OrderId? Function()? cancellingId,
+    MyOrdersNotice? Function()? notice,
+  }) => MyOrdersLoaded(
+    orders: orders ?? this.orders,
+    pets: pets ?? this.pets,
+    now: now ?? this.now,
+    cancellable: cancellable ?? this.cancellable,
+    tooLateToCancel: tooLateToCancel ?? this.tooLateToCancel,
+    refreshedAt: refreshedAt ?? this.refreshedAt,
+    refreshFailure: refreshFailure == null ? this.refreshFailure : refreshFailure(),
+    petFilter: petFilter == null ? this.petFilter : petFilter(),
+    cancellingId: cancellingId == null ? this.cancellingId : cancellingId(),
+    notice: notice == null ? this.notice : notice(),
   );
 }
 

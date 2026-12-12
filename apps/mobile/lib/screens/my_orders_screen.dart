@@ -37,12 +37,16 @@ class MyOrdersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bloc = context.read<MyOrdersBloc>();
     return BlocConsumer<MyOrdersBloc, MyOrdersState>(
-      listenWhen: (previous, current) => current is MyOrdersLoaded && current.notice != null,
+      // The notice stays in the state until acknowledged, while fresh data from the feed may arrive in between.
+      listenWhen: (previous, current) =>
+          current is MyOrdersLoaded &&
+          current.notice != null &&
+          (previous is! MyOrdersLoaded || previous.notice != current.notice),
       listener: (context, state) => _showNotice(context, (state as MyOrdersLoaded).notice!),
       builder: (context, state) {
         final petFilter = switch (state) {
           MyOrdersLoaded(:final petFilter) => petFilter,
-          MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => null,
+          MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => null,
         };
         return DefaultTabController(
           length: 2,
@@ -65,7 +69,7 @@ class MyOrdersScreen extends StatelessWidget {
                     _TabLabel('Prethodni', count: state.history.length),
                   ],
                 ),
-                MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() || MyOrdersEmpty() => null,
+                MyOrdersSignedOut() || MyOrdersLoading() || MyOrdersFailure() => null,
               },
             ),
             floatingActionButton: FloatingActionButton.extended(
@@ -84,7 +88,7 @@ class MyOrdersScreen extends StatelessWidget {
                   onRetry: () => bloc.add(const MyOrdersRequested()),
                 ),
               ),
-              MyOrdersEmpty() => RefreshIndicator(
+              MyOrdersLoaded(orders: []) => RefreshIndicator(
                 onRefresh: () => refreshMyOrders(context),
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),

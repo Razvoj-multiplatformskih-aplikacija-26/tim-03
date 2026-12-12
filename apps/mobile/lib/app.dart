@@ -29,9 +29,15 @@ class _SapaAppState extends State<SapaApp> {
     admits: AccessPolicy.canUseMobile,
     expirations: _dependencies.sessions.expirations,
   )..add(const SessionRestoreRequested());
+  // Until the dependencies carry the device's feed, the orders are kept in memory.
+  late final OrdersFeed _feed = OnlineOrdersFeed(
+    orders: _dependencies.orders,
+    pets: _dependencies.pets,
+    clock: _dependencies.clock,
+  );
   late final MyOrdersBloc _orders = MyOrdersBloc(
-    getMyOrders: GetMyOrders(orders: _dependencies.orders),
-    getMyPets: GetMyPets(pets: _dependencies.pets),
+    watchMyOrders: WatchMyOrders(feed: _feed),
+    refreshMyOrders: RefreshMyOrders(feed: _feed),
     cancelOrder: CancelOrder(orders: _dependencies.orders, clock: _dependencies.clock),
     clock: _dependencies.clock,
   );
