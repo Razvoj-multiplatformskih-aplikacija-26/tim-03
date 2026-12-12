@@ -170,4 +170,34 @@ void main() {
       expect(feed.acknowledged, ['key-1']);
     });
   });
+
+  group('AddOrderToCalendar', () {
+    final order = orderAt(tuesdayTen);
+
+    test('an upcoming order goes to the calendar with its pet, and the answer comes back unchanged', () async {
+      final calendar = RecordedCalendar(CalendarOutcome.unknown);
+      final add = AddOrderToCalendar(calendar: calendar, clock: threeDaysBefore);
+      expect(add.offersFor(order), isTrue);
+      expect(await add(order, pet: rex), CalendarOutcome.unknown);
+      expect(calendar.added, [(const OrderId('o-1'), rex)]);
+    });
+
+    test('an order stays offered while its period runs and stops once it has ended', () {
+      final calendar = RecordedCalendar(CalendarOutcome.opened);
+      AddOrderToCalendar at(DateTime now) => AddOrderToCalendar(calendar: calendar, clock: FixedClock(now));
+      expect(at(order.period.end.subtract(const Duration(minutes: 1))).offersFor(order), isTrue);
+      expect(at(order.period.end).offersFor(order), isFalse);
+    });
+
+    test('a cancelled order never reaches the calendar', () async {
+      final calendar = RecordedCalendar(CalendarOutcome.opened);
+      final add = AddOrderToCalendar(calendar: calendar, clock: threeDaysBefore);
+      final cancelled = order.copyWith(
+        status: Cancelled(reason: '', cancelledBy: owner.id, at: threeDaysBefore.now()),
+      );
+      expect(add.offersFor(cancelled), isFalse);
+      expect(await add(cancelled, pet: rex), CalendarOutcome.notSupported);
+      expect(calendar.added, isEmpty);
+    });
+  });
 }
