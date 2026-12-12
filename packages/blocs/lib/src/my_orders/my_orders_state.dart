@@ -40,6 +40,8 @@ final class MyOrdersLoaded extends MyOrdersState {
     required this.tooLateToCancel,
     required this.refreshedAt,
     this.refreshFailure,
+    this.pending = const {},
+    this.rejections = const [],
     this.petFilter,
     this.cancellingId,
     this.notice,
@@ -61,6 +63,12 @@ final class MyOrdersLoaded extends MyOrdersState {
   /// Why the last refresh failed; null once one succeeds.
   final Object? refreshFailure;
 
+  /// Orders with a change that still waits to be sent to the server.
+  final Set<OrderId> pending;
+
+  /// Changes the server refused, until the owner has seen them.
+  final List<RejectedChange> rejections;
+
   final PetId? petFilter;
 
   final OrderId? cancellingId;
@@ -76,6 +84,8 @@ final class MyOrdersLoaded extends MyOrdersState {
     tooLateToCancel,
     refreshedAt,
     refreshFailure,
+    pending,
+    rejections,
     petFilter,
     cancellingId,
     notice,
@@ -85,6 +95,8 @@ final class MyOrdersLoaded extends MyOrdersState {
   String toString() => [
     'MyOrdersLoaded(${orders.length} orders',
     if (refreshFailure != null) ', not refreshed',
+    if (pending.isNotEmpty) ', ${pending.length} waiting',
+    if (rejections.isNotEmpty) ', ${rejections.length} refused',
     if (petFilter case final petId?) ', pet ${petId.value}',
     if (cancellingId case final id?) ', cancelling ${id.value}',
     if (notice case final notice?) ', ${notice.runtimeType}',
@@ -120,6 +132,8 @@ final class MyOrdersLoaded extends MyOrdersState {
 
   bool isCancelling(ServiceOrder order) => cancellingId == order.id;
 
+  bool isWaiting(ServiceOrder order) => pending.contains(order.id);
+
   /// Nullable fields take a function, so that null can be set: `copyWith(notice: () => null)`.
   MyOrdersLoaded copyWith({
     List<ServiceOrder>? orders,
@@ -129,6 +143,8 @@ final class MyOrdersLoaded extends MyOrdersState {
     Set<OrderId>? tooLateToCancel,
     DateTime? refreshedAt,
     Object? Function()? refreshFailure,
+    Set<OrderId>? pending,
+    List<RejectedChange>? rejections,
     PetId? Function()? petFilter,
     OrderId? Function()? cancellingId,
     MyOrdersNotice? Function()? notice,
@@ -140,6 +156,8 @@ final class MyOrdersLoaded extends MyOrdersState {
     tooLateToCancel: tooLateToCancel ?? this.tooLateToCancel,
     refreshedAt: refreshedAt ?? this.refreshedAt,
     refreshFailure: refreshFailure == null ? this.refreshFailure : refreshFailure(),
+    pending: pending ?? this.pending,
+    rejections: rejections ?? this.rejections,
     petFilter: petFilter == null ? this.petFilter : petFilter(),
     cancellingId: cancellingId == null ? this.cancellingId : cancellingId(),
     notice: notice == null ? this.notice : notice(),

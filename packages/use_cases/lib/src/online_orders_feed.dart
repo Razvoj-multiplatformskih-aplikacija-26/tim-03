@@ -33,4 +33,8 @@ final class OnlineOrdersFeed implements OrdersFeed {
     _latest[owner] = snapshot;
     _changes.add((owner, snapshot));
   }
+
+  /// Changes go straight to the server here, so the server never refuses one later.
+  @override
+  Future<void> acknowledge(String changeKey) async {}
 }

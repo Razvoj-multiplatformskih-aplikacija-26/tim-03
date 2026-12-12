@@ -11,7 +11,13 @@ final class WatchMyOrders {
   Stream<OrdersSnapshot?> call(UserId owner) => feed.watch(owner).map((snapshot) {
     if (snapshot == null) return null;
     final sorted = [...snapshot.orders]..sort((a, b) => a.period.start.compareTo(b.period.start));
-    return OrdersSnapshot(orders: sorted, pets: snapshot.pets, refreshedAt: snapshot.refreshedAt);
+    return OrdersSnapshot(
+      orders: sorted,
+      pets: snapshot.pets,
+      refreshedAt: snapshot.refreshedAt,
+      pending: snapshot.pending,
+      rejections: snapshot.rejections,
+    );
   });
 }
 
@@ -22,4 +28,13 @@ final class RefreshMyOrders {
   final OrdersFeed feed;
 
   Future<void> call(UserId owner) => feed.refresh(owner);
+}
+
+/// The owner has seen why the server refused a change made on the device.
+final class AcknowledgeRejection {
+  const AcknowledgeRejection({required this.feed});
+
+  final OrdersFeed feed;
+
+  Future<void> call(String changeKey) => feed.acknowledge(changeKey);
 }

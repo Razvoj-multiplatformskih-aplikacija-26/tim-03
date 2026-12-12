@@ -89,3 +89,20 @@ final class InMemoryPets implements PetRepository {
   @override
   Future<List<Pet>> petsOf(UserId ownerId) async => pets.where((p) => p.ownerId == ownerId).toList();
 }
+
+/// A feed that always shows [snapshot] and remembers which refusals the owner has seen.
+final class QueuedFeed implements OrdersFeed {
+  QueuedFeed(this.snapshot);
+
+  final OrdersSnapshot snapshot;
+  final acknowledged = <String>[];
+
+  @override
+  Stream<OrdersSnapshot?> watch(UserId owner) => Stream.value(snapshot);
+
+  @override
+  Future<void> refresh(UserId owner) async {}
+
+  @override
+  Future<void> acknowledge(String changeKey) async => acknowledged.add(changeKey);
+}

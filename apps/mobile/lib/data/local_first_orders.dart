@@ -44,18 +44,48 @@ final class LocalFirstOrders implements OrdersFeed, OrderRepository {
     final storedPets = (database.select(database.storedPets)..where((p) => p.ownerId.equals(id))).watch();
     return refreshedAt
         .combineLatest(storedOrders, (refreshedAt, orders) => (refreshedAt, orders))
+        .combineLatest(storedPets, (stored, pets) => (stored.$1, stored.$2, pets))
         .combineLatest(
-          storedPets,
-          (stored, pets) => switch (stored) {
-            (null, _) => null,
-            (final DateTime refreshedAt, final orders) => OrdersSnapshot(
+          _queue(id).watch(),
+          (stored, queue) => switch (stored) {
+            (null, _, _) => null,
+            (final DateTime refreshedAt, final orders, final pets) => OrdersSnapshot(
               orders: [for (final order in orders) _order(order.contract)],
               pets: [for (final pet in pets) _pet(pet.contract)],
               refreshedAt: refreshedAt,
+              pending: {
+                for (final change in queue)
+                  if (change.problem == null) OrderId(change.orderId),
+              },
+              rejections: [
+                for (final change in queue)
+                  if (change.problem case final problem?)
+                    RejectedChange(
+                      key: change.idempotencyKey,
+                      orderId: OrderId(change.orderId),
+                      intended: _status(change.change),
+                      reason: ProblemDto.fromJson(_object(problem)).toDomainError(),
+                    ),
+              ],
             ),
           },
         );
   }
+
+  /// The queue of [owner], oldest change first, while that owner is signed in: after signing out the changes stay
+  /// on the device but are not shown, and they are sent only for the owner who made them.
+  Selectable<OutboxData> _queue(String owner) {
+    final outbox = database.outbox;
+    final users = database.signedInUsers;
+    return (database.select(outbox).join([innerJoin(users, users.id.equalsExp(outbox.ownerId))])
+          ..where(outbox.ownerId.equals(owner))
+          ..orderBy([OrderingTerm.asc(outbox.id)]))
+        .map((row) => row.readTable(outbox));
+  }
+
+  @override
+  Future<void> acknowledge(String changeKey) =>
+      (database.delete(database.outbox)..where((o) => o.idempotencyKey.equals(changeKey) & o.problem.isNotNull())).go();
 
   /// Orders with a change still waiting in the queue keep the state the owner gave them; the server's answer to
   /// the change brings them back in line.
