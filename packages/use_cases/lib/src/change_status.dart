@@ -8,7 +8,8 @@ const _attempts = 3;
 
 /// Reads the order, lets the domain decide [change] and saves it from the state that was read. When someone
 /// changed the order in the meantime, the repository answers InvalidTransition from the new state and the
-/// change is decided again on the fresh order.
+/// change is decided again on the fresh order. When the order is already in the state the change asks for, as with
+/// two cancellations from two devices, the change has been met: it succeeds with the state recorded first.
 Future<Result<ServiceOrder>> changeStatus(
   OrderRepository orders,
   OrderId id, {
@@ -20,6 +21,8 @@ Future<Result<ServiceOrder>> changeStatus(
     final order = await orders.find(id);
     if (order == null || !AccessPolicy.canView(by, order)) return const Failure(NotFound());
     switch (await change(order)) {
+      case Failure(error: InvalidTransition(:final from, :final to)) when sameIntent(from, to):
+        return Success(order);
       case Failure(:final error):
         return Failure(error);
       case Success(:final value):
