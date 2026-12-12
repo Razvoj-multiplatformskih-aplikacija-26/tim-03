@@ -82,7 +82,18 @@ List<RouteBase> _routes(GlobalKey<NavigatorState> rootNavigatorKey) => [
               GoRoute(
                 path: ':id',
                 parentNavigatorKey: rootNavigatorKey,
-                builder: (context, state) => OrderDetailScreen(id: OrderId(state.pathParameters['id']!)),
+                builder: (context, state) {
+                  final dependencies = context.read<AppDependencies>();
+                  return BlocProvider(
+                    create: (_) => OrderCalendarBloc(
+                      addOrderToCalendar: AddOrderToCalendar(
+                        calendar: dependencies.calendar,
+                        clock: dependencies.clock,
+                      ),
+                    ),
+                    child: OrderDetailScreen(id: OrderId(state.pathParameters['id']!)),
+                  );
+                },
               ),
             ],
           ),
