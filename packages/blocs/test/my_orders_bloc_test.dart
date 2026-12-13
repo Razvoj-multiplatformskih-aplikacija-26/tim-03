@@ -80,6 +80,33 @@ void main() {
     );
 
     blocTest<MyOrdersBloc, MyOrdersState>(
+      'keeps the orders and says why a refresh failed, until a refresh succeeds',
+      build: build,
+      act: (bloc) async {
+        await load(bloc);
+        repository.failing = true;
+        final failed = MyOrdersRefreshed();
+        bloc.add(failed);
+        await failed.handled;
+        repository.failing = false;
+        final succeeded = MyOrdersRefreshed();
+        bloc.add(succeeded);
+        await succeeded.handled;
+      },
+      skip: 2,
+      expect: () => [
+        isA<MyOrdersLoaded>()
+            .having((s) => s.current, 'current', [inFiveHours, inThreeDays])
+            .having((s) => s.history, 'history', [lastWeek])
+            .having((s) => s.refreshedAt, 'refreshed at', mondayNine)
+            .having((s) => s.refreshFailure, 'refresh failure', isA<RepositoryException>()),
+        isA<MyOrdersLoaded>()
+            .having((s) => s.current, 'current', [inFiveHours, inThreeDays])
+            .having((s) => s.refreshFailure, 'refresh failure', isNull),
+      ],
+    );
+
+    blocTest<MyOrdersBloc, MyOrdersState>(
       'shows only the chosen pet\'s orders',
       build: build,
       act: (bloc) async {
