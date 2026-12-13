@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui/ui.dart';
+import 'package:use_cases/use_cases.dart';
 
 import '../data/fake_center.dart';
 import '../dependencies.dart';
@@ -23,8 +24,11 @@ Future<void> refreshMyOrders(BuildContext context) {
 class MyOrdersScreen extends StatelessWidget {
   const MyOrdersScreen({super.key});
 
-  void _showNotice(BuildContext context, MyOrdersNotice notice) {
-    final message = switch (notice) {
+  void _showNotice(BuildContext context, MyOrdersLoaded state) {
+    final message = switch (state.notice!) {
+      // A cancellation is only stored when it waits in the queue: saying it is done would be untrue.
+      OrderCancelled(:final order) when state.isWaiting(order) || _offline(state) =>
+        'Otkazivanje čeka slanje na server. Biće poslato kada se veza vrati.',
       OrderCancelled() => 'Nalog je otkazan.',
       CancellationRejected(:final error) => error.message,
       CancellationFailed(:final cause) => failureMessage(cause),
@@ -44,7 +48,7 @@ class MyOrdersScreen extends StatelessWidget {
           current is MyOrdersLoaded &&
           current.notice != null &&
           (previous is! MyOrdersLoaded || previous.notice != current.notice),
-      listener: (context, state) => _showNotice(context, (state as MyOrdersLoaded).notice!),
+      listener: (context, state) => _showNotice(context, state as MyOrdersLoaded),
       builder: (context, state) {
         final petFilter = switch (state) {
           MyOrdersLoaded(:final petFilter) => petFilter,
@@ -79,7 +83,7 @@ class MyOrdersScreen extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: const Text('Zakaži uslugu'),
             ),
-            body: _withRejections(state, switch (state) {
+            body: withRejections(state, switch (state) {
               MyOrdersSignedOut() || MyOrdersLoading() => Center(
                 child: Semantics(label: 'Učitavanje naloga', child: const CircularProgressIndicator()),
               ),
@@ -120,17 +124,6 @@ class MyOrdersScreen extends StatelessWidget {
     );
   }
 }
-
-/// The bars for refused changes stay above the list, whichever tab is open.
-Widget _withRejections(MyOrdersState state, Widget body) => switch (state) {
-  MyOrdersLoaded(rejections: [_, ...]) => Column(
-    children: [
-      RejectedChanges(state: state),
-      Expanded(child: body),
-    ],
-  ),
-  _ => body,
-};
 
 class _LoadedBody extends StatelessWidget {
   const _LoadedBody({required this.state, required this.filter});
@@ -513,3 +506,9 @@ class _FakeDataMenu extends StatelessWidget {
     );
   }
 }
+
+/// The last refresh could not reach the server, so a change made now goes to the queue.
+bool _offline(MyOrdersLoaded state) => switch (state.refreshFailure) {
+  RepositoryException(failure: RepositoryFailure.unreachable) => true,
+  _ => false,
+};

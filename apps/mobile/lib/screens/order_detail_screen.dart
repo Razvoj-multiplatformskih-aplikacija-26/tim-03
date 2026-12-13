@@ -173,62 +173,68 @@ class _DetailBody extends StatelessWidget {
     ];
     return Scaffold(
       appBar: AppBar(title: const TitleWithConnection('Nalog')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ServiceAvatar(service: order.service, size: 56),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(order.service.label, style: theme.textTheme.headlineMedium),
-                        ),
-                        if (pet != null) ...[
-                          const SizedBox(height: 2),
-                          Text(pet.name, style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
+      body: withRejections(
+        state,
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ServiceAvatar(service: order.service, size: 56),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(order.service.label, style: theme.textTheme.headlineMedium),
+                          ),
+                          if (pet != null) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              pet.name,
+                              style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            ),
+                          ],
+                          const SizedBox(height: 10),
+                          StatusBadge(status: order.status, service: order.service),
+                          if (state.isWaiting(order)) ...[const SizedBox(height: 8), const WaitingNote()],
                         ],
-                        const SizedBox(height: 10),
-                        StatusBadge(status: order.status, service: order.service),
-                        if (state.isWaiting(order)) ...[const SizedBox(height: 8), const WaitingNote()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Card(
+                  child: Column(
+                    children: [
+                      for (final (index, row) in rows.indexed) ...[
+                        if (index > 0) const Divider(indent: 16, endIndent: 16),
+                        row,
                       ],
+                    ],
+                  ),
+                ),
+                if (calendar.offersFor(order)) ...[
+                  const SizedBox(height: 16),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: calendar.state is OrderCalendarAdding
+                          ? null
+                          : () => calendar.add(OrderCalendarRequested(order, pet: pet)),
+                      icon: const Icon(Icons.event_available_outlined),
+                      label: const Text('Dodaj u kalendar'),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 24),
-              Card(
-                child: Column(
-                  children: [
-                    for (final (index, row) in rows.indexed) ...[
-                      if (index > 0) const Divider(indent: 16, endIndent: 16),
-                      row,
-                    ],
-                  ],
-                ),
-              ),
-              if (calendar.offersFor(order)) ...[
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: calendar.state is OrderCalendarAdding
-                        ? null
-                        : () => calendar.add(OrderCalendarRequested(order, pet: pet)),
-                    icon: const Icon(Icons.event_available_outlined),
-                    label: const Text('Dodaj u kalendar'),
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

@@ -108,3 +108,15 @@ String _reason(DomainError? reason) => switch (reason) {
   InvalidTransition(from: InProgress() || ReadyForPickup()) => 'Usluga je u međuvremenu počela.',
   final reason => reason.message,
 };
+
+/// The bars for refused changes stay above whatever the screen shows, so the owner learns of a refusal on any
+/// screen that reads the orders, not only on the list.
+Widget withRejections(MyOrdersState state, Widget body) => switch (state) {
+  MyOrdersLoaded(rejections: [_, ...]) => Column(
+    children: [
+      RejectedChanges(state: state),
+      Expanded(child: body),
+    ],
+  ),
+  _ => body,
+};

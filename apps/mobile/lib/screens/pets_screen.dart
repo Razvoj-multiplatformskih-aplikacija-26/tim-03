@@ -8,6 +8,7 @@ import 'package:ui/ui.dart';
 import 'connection_status.dart';
 import 'log_out_button.dart';
 import 'my_orders_screen.dart' show refreshMyOrders;
+import 'order_queue.dart';
 
 class PetsScreen extends StatelessWidget {
   const PetsScreen({super.key});
@@ -28,22 +29,25 @@ class PetsScreen extends StatelessWidget {
               onRetry: () => context.read<MyOrdersBloc>().add(const MyOrdersRequested()),
             ),
           ),
-          MyOrdersLoaded(:final pets) => RefreshIndicator(
-            onRefresh: () => refreshMyOrders(context),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  children: [
-                    if (pets.isEmpty) const EmptyView(title: 'Nemate ljubimaca.'),
-                    for (final pet in pets)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: _PetCard(pet: pet, activeOrders: _activeOrders(state, pet)),
-                      ),
-                  ],
+          MyOrdersLoaded(:final pets) => withRejections(
+            state,
+            RefreshIndicator(
+              onRefresh: () => refreshMyOrders(context),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    children: [
+                      if (pets.isEmpty) const EmptyView(title: 'Nemate ljubimaca.'),
+                      for (final pet in pets)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _PetCard(pet: pet, activeOrders: _activeOrders(state, pet)),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
