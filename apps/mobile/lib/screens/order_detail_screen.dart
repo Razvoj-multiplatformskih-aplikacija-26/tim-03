@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:ui/ui.dart';
 import 'package:use_cases/use_cases.dart';
 
+import 'connection_status.dart';
 import 'order_queue.dart';
 
 class OrderDetailScreen extends StatelessWidget {
@@ -171,7 +172,7 @@ class _DetailBody extends StatelessWidget {
       ),
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Nalog')),
+      appBar: AppBar(title: const TitleWithConnection('Nalog')),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -305,7 +306,7 @@ class _NotFound extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nalog')),
+      appBar: AppBar(title: const TitleWithConnection('Nalog')),
       body: Center(child: Text(const NotFound().message, style: Theme.of(context).textTheme.titleLarge)),
     );
   }
@@ -317,7 +318,7 @@ class _Loading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Nalog')),
+      appBar: AppBar(title: const TitleWithConnection('Nalog')),
       body: Center(
         child: Semantics(label: 'Učitavanje naloga', child: const CircularProgressIndicator()),
       ),

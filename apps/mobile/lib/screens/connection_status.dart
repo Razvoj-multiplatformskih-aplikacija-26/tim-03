@@ -53,14 +53,16 @@ class _ConnectionLine extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.statusColors;
     final (refreshedAt, failure) = _connection(state);
-    final lastContact = switch (refreshedAt) {
+    final when = switch (refreshedAt) {
       null => null,
-      final at when centerDay(at) == centerDay(now) => 'poslednja veza ${formatTime(at)}',
-      final at => 'poslednja veza ${formatDateAndTime(at)}',
+      final at when centerDay(at) == centerDay(now) => formatTime(at),
+      final at => formatDateAndTime(at),
     };
+    final lastContact = when == null ? null : 'poslednja veza $when';
     final (color, label) = switch (failure) {
       null when refreshedAt == null => (theme.colorScheme.onSurfaceVariant, 'Povezivanje…'),
-      null => (colors.confirmed.foreground, 'Na mreži'),
+      // The time of the last successful refresh shows also while online: the data is as old as that.
+      null => (colors.confirmed.foreground, ['Na mreži', if (when != null) 'osveženo $when'].join(' · ')),
       RepositoryException(failure: RepositoryFailure.unreachable) => (
         colors.rejected.foreground,
         ['Van mreže', ?lastContact].join(' · '),
