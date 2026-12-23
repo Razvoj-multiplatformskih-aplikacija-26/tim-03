@@ -17,3 +17,6 @@ dependencies:
   http: 1.6.0
   use_cases:
     path: ../use_cases
+
+dev_dependencies:
+  test: 1.31.1
