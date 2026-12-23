@@ -225,7 +225,8 @@ Lokalna baza mobilne (drift) i plugin za kalendar (`plugins/calendar_event`) ne 
 
 | Deo | Komanda | Napomena |
 |---|---|---|
-| zajednički paketi | `dart test -p vm,chrome` u `packages/domain`, `packages/use_cases`, `packages/blocs` | VM i Chrome |
+| zajednički paketi | `dart test -p vm,chrome` u `packages/domain`, `packages/use_cases`, `packages/api_contract`, `packages/api_mapping`, `packages/api_client`, `packages/blocs` | VM i Chrome |
+| zajednički prikaz | `flutter test` u `packages/ui` | tekstovi i zajednički widgeti |
 | mobilna | `flutter test` u `apps/mobile` | lažni podaci, bez servera |
 | server | `docker compose up -d db`, pa `dart test` u `apps/server` | traži pokrenutu bazu; test pravi svoju bazu `sapa_test` i migracije pokreće kroz `docker compose run migrate` |
 
