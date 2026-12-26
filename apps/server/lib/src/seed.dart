@@ -99,6 +99,65 @@ const _max = Pet(id: PetId('p-max'), ownerId: UserId('u-ivan'), name: 'Max', spe
 
 const _pets = [_reks, _mica, _bobi, _luna, _maza, _tom, _dzeki, _kiki, _floki, _max];
 
+const _offers = [
+  Offer(
+    slug: 'pansion-mali',
+    service: ServiceType.boarding,
+    name: 'Pansion za malog ljubimca',
+    description: 'Smeštaj u zasebnom boksu za mačke i male pse. Hranu donosi vlasnik, a voda i igra su uključene.',
+    priceInDinars: 1500,
+  ),
+  Offer(
+    slug: 'pansion-srednji',
+    service: ServiceType.boarding,
+    name: 'Pansion za srednjeg ljubimca',
+    description: 'Smeštaj u prostranijem boksu za pse srednje veličine, sa izlascima u dvorište centra.',
+    priceInDinars: 2000,
+  ),
+  Offer(
+    slug: 'pansion-veliki',
+    service: ServiceType.boarding,
+    name: 'Pansion za velikog ljubimca',
+    description: 'Smeštaj u najvećem boksu za velike pse, sa izlascima u dvorište centra.',
+    priceInDinars: 2500,
+  ),
+  Offer(
+    slug: 'kupanje',
+    service: ServiceType.grooming,
+    name: 'Kupanje i četkanje',
+    description: 'Kupanje šamponom za osetljivu kožu, sušenje i četkanje.',
+    priceInDinars: 2500,
+  ),
+  Offer(
+    slug: 'kupanje-i-sisanje',
+    service: ServiceType.grooming,
+    name: 'Kupanje i šišanje',
+    description: 'Kupanje, sušenje i šišanje prema rasi ili po dogovoru, uz skraćivanje noktiju.',
+    priceInDinars: 3500,
+  ),
+  Offer(
+    slug: 'pregled',
+    service: ServiceType.vetCheckup,
+    name: 'Opšti veterinarski pregled',
+    description: 'Pregled opšteg stanja ljubimca i savet veterinara o ishrani i nezi.',
+    priceInDinars: 2500,
+  ),
+  Offer(
+    slug: 'vakcinacija',
+    service: ServiceType.vetCheckup,
+    name: 'Vakcinacija',
+    description: 'Kratak pregled i godišnja vakcina. Ponesite knjižicu ljubimca.',
+    priceInDinars: 3000,
+  ),
+  Offer(
+    slug: 'setnja',
+    service: ServiceType.walk,
+    name: 'Individualna šetnja',
+    description: 'Šetač vodi samo vašeg psa, na povocu, u okolini centra.',
+    priceInDinars: 1000,
+  ),
+];
+
 OpeningHours demoOpeningHours() => OpeningHours({
   DateTime.monday: const DayHours(open: LocalTime(8, 0), close: LocalTime(20, 0)),
   DateTime.tuesday: const DayHours(open: LocalTime(8, 0), close: LocalTime(20, 0)),
@@ -159,6 +218,9 @@ Future<void> _seed(Session database, {required DateTime now, required String dem
     );
   }
   final store = CenterStore(database);
+  for (final offer in _offers) {
+    await store.insertOffer(offer);
+  }
   for (final order in demoOrders(now: now, hours: hours)) {
     await store.insert(order);
   }

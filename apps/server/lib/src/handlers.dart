@@ -17,7 +17,9 @@ final class CenterHandlers {
       _rejectOrder = RejectOrder(orders: center, clock: clock),
       _cancelOrder = CancelOrder(orders: center, clock: clock),
       _getCenterBoard = GetCenterBoard(boards: center),
-      _getOpeningHours = GetOpeningHours(center: center);
+      _getOpeningHours = GetOpeningHours(center: center),
+      _getOffers = GetOffers(catalog: center),
+      _getBoardingAvailability = GetBoardingAvailability(boarding: center);
 
   final PostgresCenter center;
   final Clock clock;
@@ -27,8 +29,21 @@ final class CenterHandlers {
   final CancelOrder _cancelOrder;
   final GetCenterBoard _getCenterBoard;
   final GetOpeningHours _getOpeningHours;
+  final GetOffers _getOffers;
+  final GetBoardingAvailability _getBoardingAvailability;
 
   Future<Response> openingHours(Request request) async => json(200, (await _getOpeningHours()).toDto().toJson());
+
+  Future<Response> offers(Request request) async =>
+      json(200, [for (final offer in await _getOffers()) offer.toDto().toJson()]);
+
+  Future<Response> boardingAvailability(Request request) async {
+    final query = BoardingAvailabilityQuery.fromQuery(request.url.queryParameters);
+    return switch (await _getBoardingAvailability(start: query.start, nights: query.nights)) {
+      Success(:final value) => json(200, value.toDto().toJson()),
+      Failure(:final error) => problem(error),
+    };
+  }
 
   Future<Response> board(Request request) async {
     if (!AccessPolicy.canViewBoard(_actor(request))) return problem(const NotAllowed());
