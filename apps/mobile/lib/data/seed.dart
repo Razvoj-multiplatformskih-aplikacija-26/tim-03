@@ -13,6 +13,15 @@ const fakePets = [
   Pet(id: PetId('p-bobi'), ownerId: UserId('u-owner'), name: 'Bobi', species: Species.dog, size: PetSize.medium),
 ];
 
+const fakeKennels = [
+  Kennel(id: KennelId('k-a1'), label: 'A1', size: PetSize.small),
+  Kennel(id: KennelId('k-a2'), label: 'A2', size: PetSize.small),
+  Kennel(id: KennelId('k-b1'), label: 'B1', size: PetSize.medium),
+  Kennel(id: KennelId('k-b2'), label: 'B2', size: PetSize.medium),
+  Kennel(id: KennelId('k-c1'), label: 'C1', size: PetSize.large),
+  Kennel(id: KennelId('k-c2'), label: 'C2', size: PetSize.large),
+];
+
 final centerOpeningHours = OpeningHours({
   DateTime.monday: const DayHours(open: LocalTime(8, 0), close: LocalTime(20, 0)),
   DateTime.tuesday: const DayHours(open: LocalTime(8, 0), close: LocalTime(20, 0)),

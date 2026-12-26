@@ -6,7 +6,14 @@ import 'center_store.dart';
 
 const _reassignAttempts = 5;
 
-final class PostgresCenter implements OrderRepository, BoardRepository, PetRepository, CenterRepository {
+final class PostgresCenter
+    implements
+        OrderRepository,
+        BoardRepository,
+        PetRepository,
+        CenterRepository,
+        OfferCatalog,
+        BoardingAvailabilityRepository {
   PostgresCenter(this._store, {required this.clock});
 
   final CenterStore _store;
@@ -14,6 +21,31 @@ final class PostgresCenter implements OrderRepository, BoardRepository, PetRepos
 
   @override
   Future<OpeningHours> openingHours() => _store.openingHours();
+
+  @override
+  Future<List<Offer>> offers() => _store.offers();
+
+  /// The same rules as for an order (R2 and R3), with the server's clock.
+  @override
+  Future<Result<BoardingAvailability>> availability({required DateTime start, required StayLength nights}) async {
+    final period = ServicePeriod.parse(
+      start,
+      service: ServiceType.boarding,
+      now: clock.now(),
+      openingHours: await _store.openingHours(),
+      nights: nights,
+    );
+    return switch (period) {
+      Success(:final value) => Success(
+        BoardingAvailability.of(
+          kennels: await _store.kennels(),
+          orders: await _store.activeOrdersAround(value),
+          period: value,
+        ),
+      ),
+      Failure(:final error) => Failure(error),
+    };
+  }
 
   @override
   Future<List<Pet>> petsOf(UserId ownerId) => _store.petsOf(ownerId);

@@ -67,14 +67,23 @@ List<RouteBase> _routes(GlobalKey<NavigatorState> rootNavigatorKey) => [
                 builder: (context, state) {
                   final petId = state.uri.queryParameters['pet'];
                   final dependencies = context.read<AppDependencies>();
-                  return BlocProvider(
-                    create: (_) => OrderFormBloc(
-                      placeOrder: PlaceOrder(orders: dependencies.orders),
-                      getMyPets: GetMyPets(pets: dependencies.pets),
-                      getOpeningHours: GetOpeningHours(center: dependencies.center),
-                      // The router lets this route open only while the session is SignedIn.
-                      owner: (context.read<SessionBloc>().state as SignedIn).user,
-                    )..add(const OrderFormStarted()),
+                  return MultiBlocProvider(
+                    providers: [
+                      BlocProvider(
+                        create: (_) => OrderFormBloc(
+                          placeOrder: PlaceOrder(orders: dependencies.orders),
+                          getMyPets: GetMyPets(pets: dependencies.pets),
+                          getOpeningHours: GetOpeningHours(center: dependencies.center),
+                          // The router lets this route open only while the session is SignedIn.
+                          owner: (context.read<SessionBloc>().state as SignedIn).user,
+                        )..add(const OrderFormStarted()),
+                      ),
+                      BlocProvider(
+                        create: (_) => BoardingAvailabilityBloc(
+                          getBoardingAvailability: GetBoardingAvailability(boarding: dependencies.boarding),
+                        ),
+                      ),
+                    ],
                     child: OrderFormScreen(initialPetId: petId == null ? null : PetId(petId)),
                   );
                 },

@@ -1,7 +1,9 @@
 export 'src/availability.dart';
+export 'src/center/boarding_availability.dart';
 export 'src/center/kennel.dart';
 export 'src/center/local_time.dart';
 export 'src/center/opening_hours.dart';
+export 'src/center/offer.dart';
 export 'src/errors.dart';
 export 'src/identifiers.dart';
 export 'src/order/access_policy.dart';

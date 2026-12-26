@@ -1,6 +1,8 @@
 abstract final class ApiPaths {
   static const health = '/health';
   static const openingHours = '/api/v1/opening-hours';
+  static const offers = '/api/v1/offers';
+  static const boardingAvailability = '/api/v1/boarding/availability';
   static const orders = '/api/v1/orders';
   static const board = '/api/v1/board';
   static const sessions = '/api/v1/sessions';
@@ -21,6 +23,8 @@ abstract final class ApiPaths {
 
 abstract final class ApiQuery {
   static const from = 'from';
+  static const start = 'start';
+  static const nights = 'nights';
 }
 
 abstract final class ApiCookies {

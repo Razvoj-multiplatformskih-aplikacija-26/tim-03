@@ -24,6 +24,36 @@ final class CenterStore {
     });
   }
 
+  Future<List<Offer>> offers() async {
+    final rows = await _database.execute(
+      'SELECT slug, service, name, description, price_in_dinars FROM offers ORDER BY price_in_dinars, name',
+    );
+    return [
+      for (final row in rows)
+        Offer(
+          slug: row[0]! as String,
+          service: _service(row[1]! as String),
+          name: row[2]! as String,
+          description: row[3]! as String,
+          priceInDinars: row[4]! as int,
+        ),
+    ];
+  }
+
+  Future<void> insertOffer(Offer offer) => _database.execute(
+    Sql.named('''
+      INSERT INTO offers (slug, service, name, description, price_in_dinars)
+      VALUES (@slug, @service, @name, @description, @price)
+    '''),
+    parameters: {
+      'slug': offer.slug,
+      'service': _serviceColumn(offer.service),
+      'name': offer.name,
+      'description': offer.description,
+      'price': offer.priceInDinars,
+    },
+  );
+
   Future<List<Kennel>> kennels() async {
     final rows = await _database.execute('SELECT id, label, size FROM kennels ORDER BY label');
     return [
