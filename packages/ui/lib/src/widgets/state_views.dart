@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-
-import '../text/failures.dart';
+import 'package:texts/texts.dart';
 
 class EmptyView extends StatelessWidget {
   const EmptyView({super.key, required this.title, this.message, this.icon = Icons.pets});

@@ -47,7 +47,7 @@ Bez prijave su dostupni: ponuda usluga sa cenovnikom, radno vreme, slobodni kapa
 
 ## Pravila
 
-Sva pravila su u `packages/domain/lib/src` i vraćaju uspeh ili grešku kao tip. Tekst poruke bira klijent, na jednom mestu: `packages/ui/lib/src/text/domain_errors.dart`. Brojevi u porukama dolaze iz konstanti domena, pa izmena konstante menja i poruku. Testovi su u `packages/domain/test`, grupisani po pravilu.
+Sva pravila su u `packages/domain/lib/src` i vraćaju uspeh ili grešku kao tip. Tekst poruke bira klijent, na jednom mestu: `packages/texts/lib/src/domain_errors.dart`. Brojevi u porukama dolaze iz konstanti domena, pa izmena konstante menja i poruku. Testovi su u `packages/domain/test`, grupisani po pravilu.
 
 | Pravilo | Šta kaže | Vrednost | U domenu | Gde se proverava |
 |---|---|---|---|---|
@@ -225,8 +225,8 @@ Lokalna baza mobilne (drift) i plugin za kalendar (`plugins/calendar_event`) ne 
 
 | Deo | Komanda | Napomena |
 |---|---|---|
-| zajednički paketi | `dart test -p vm,chrome` u `packages/domain`, `packages/use_cases`, `packages/api_contract`, `packages/api_mapping`, `packages/api_client`, `packages/blocs` | VM i Chrome |
-| zajednički prikaz | `flutter test` u `packages/ui` | tekstovi i zajednički widgeti |
+| zajednički paketi | `dart test -p vm,chrome` u `packages/domain`, `packages/use_cases`, `packages/api_contract`, `packages/api_mapping`, `packages/api_client`, `packages/blocs`, `packages/texts` | VM i Chrome |
+| zajednički prikaz | `flutter test` u `packages/ui` | zajednički widgeti |
 | mobilna | `flutter test` u `apps/mobile` | lažni podaci, bez servera |
 | server | `docker compose up -d db`, pa `dart test` u `apps/server` | traži pokrenutu bazu; test pravi svoju bazu `sapa_test` i migracije pokreće kroz `docker compose run migrate` |
 
