@@ -8,6 +8,11 @@ String pluralize(int count, {required String one, required String few, required 
   return many;
 }
 
+String priceLabel(int dinars) {
+  final thousands = dinars.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '.');
+  return '$thousands din.';
+}
+
 String nightsLabel(int count) => '$count ${pluralize(count, one: 'noć', few: 'noći', many: 'noći')}';
 
 String hoursLabel(int count) => '$count ${pluralize(count, one: 'sat', few: 'sata', many: 'sati')}';

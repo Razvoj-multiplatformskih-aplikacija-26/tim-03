@@ -1,3 +1,4 @@
+import 'package:design_tokens/design_tokens.dart';
 import 'package:flutter/material.dart';
 
 import 'status_colors.dart';
@@ -9,9 +10,9 @@ abstract final class SapaTheme {
 
   static ThemeData _build(ColorScheme scheme, OrderStatusColors statusColors) {
     final textTheme = SapaTypography.textTheme(scheme);
-    final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+    final rounded = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md));
     OutlineInputBorder border(Color color, [double width = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(Radii.md),
       borderSide: BorderSide(color: color, width: width),
     );
     return ThemeData(
@@ -34,7 +35,7 @@ abstract final class SapaTheme {
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(Radii.lg),
           side: BorderSide(color: scheme.outlineVariant),
         ),
       ),
@@ -60,7 +61,7 @@ abstract final class SapaTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerLowest,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(horizontal: Spacing.lg, vertical: Spacing.lg),
         border: border(scheme.outlineVariant),
         enabledBorder: border(scheme.outlineVariant),
         focusedBorder: border(scheme.primary, 2),
@@ -78,7 +79,7 @@ abstract final class SapaTheme {
         backgroundColor: scheme.surfaceContainerLowest,
         selectedColor: scheme.primaryContainer,
         labelStyle: textTheme.labelLarge,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: Spacing.sm, vertical: Spacing.sm),
         showCheckmark: false,
       ),
       navigationBarTheme: NavigationBarThemeData(
@@ -88,13 +89,13 @@ abstract final class SapaTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sm)),
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(color: scheme.onInverseSurface),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.xl)),
         titleTextStyle: textTheme.headlineSmall,
         contentTextStyle: textTheme.bodyMedium,
       ),
@@ -105,49 +106,76 @@ abstract final class SapaTheme {
 }
 
 abstract final class SapaColorSchemes {
-  static const seed = Color(0xFF2A7F74);
+  static final light = _fromTokens(ColorTokens.light, Brightness.light);
+  static final dark = _fromTokens(ColorTokens.dark, Brightness.dark);
 
-  static final light = ColorScheme.fromSeed(
-    seedColor: seed,
-    tertiary: const Color(0xFFB8621B),
-    tertiaryContainer: const Color(0xFFFFDCC2),
-    onTertiaryContainer: const Color(0xFF4A2800),
-  );
-
-  static final dark = ColorScheme.fromSeed(
-    seedColor: seed,
-    brightness: Brightness.dark,
-    tertiary: const Color(0xFFF4A261),
-    tertiaryContainer: const Color(0xFF6B3A10),
-    onTertiaryContainer: const Color(0xFFFFDCC2),
+  static ColorScheme _fromTokens(ColorTokens tokens, Brightness brightness) => ColorScheme(
+    brightness: brightness,
+    primary: Color(tokens.primary),
+    onPrimary: Color(tokens.onPrimary),
+    primaryContainer: Color(tokens.primaryContainer),
+    onPrimaryContainer: Color(tokens.onPrimaryContainer),
+    secondary: Color(tokens.secondary),
+    onSecondary: Color(tokens.onSecondary),
+    secondaryContainer: Color(tokens.secondaryContainer),
+    onSecondaryContainer: Color(tokens.onSecondaryContainer),
+    tertiary: Color(tokens.tertiary),
+    onTertiary: Color(tokens.onTertiary),
+    tertiaryContainer: Color(tokens.tertiaryContainer),
+    onTertiaryContainer: Color(tokens.onTertiaryContainer),
+    error: Color(tokens.error),
+    onError: Color(tokens.onError),
+    errorContainer: Color(tokens.errorContainer),
+    onErrorContainer: Color(tokens.onErrorContainer),
+    surface: Color(tokens.surface),
+    onSurface: Color(tokens.onSurface),
+    surfaceDim: Color(tokens.surfaceDim),
+    surfaceBright: Color(tokens.surfaceBright),
+    surfaceContainerLowest: Color(tokens.surfaceContainerLowest),
+    surfaceContainerLow: Color(tokens.surfaceContainerLow),
+    surfaceContainer: Color(tokens.surfaceContainer),
+    surfaceContainerHigh: Color(tokens.surfaceContainerHigh),
+    surfaceContainerHighest: Color(tokens.surfaceContainerHighest),
+    onSurfaceVariant: Color(tokens.onSurfaceVariant),
+    outline: Color(tokens.outline),
+    outlineVariant: Color(tokens.outlineVariant),
+    inverseSurface: Color(tokens.inverseSurface),
+    onInverseSurface: Color(tokens.onInverseSurface),
+    inversePrimary: Color(tokens.inversePrimary),
+    shadow: Color(tokens.shadow),
+    scrim: Color(tokens.scrim),
   );
 }
 
 abstract final class SapaTypography {
-  static const family = 'Rubik';
+  static const family = fontFamily;
 
   static const package = 'ui';
 
-  static TextTheme textTheme(ColorScheme scheme) {
-    const headline = TextStyle(fontFamily: family, package: package, fontWeight: FontWeight.w500, height: 1.15);
-    const body = TextStyle(fontFamily: family, package: package, fontWeight: FontWeight.w400, height: 1.4);
-    const label = TextStyle(fontFamily: family, package: package, fontWeight: FontWeight.w500, height: 1.2);
-    return TextTheme(
-      displayLarge: headline.copyWith(fontSize: 52, fontWeight: FontWeight.w700, letterSpacing: -1),
-      displayMedium: headline.copyWith(fontSize: 42, fontWeight: FontWeight.w700, letterSpacing: -0.5),
-      displaySmall: headline.copyWith(fontSize: 34, fontWeight: FontWeight.w700),
-      headlineLarge: headline.copyWith(fontSize: 30),
-      headlineMedium: headline.copyWith(fontSize: 26),
-      headlineSmall: headline.copyWith(fontSize: 22),
-      titleLarge: label.copyWith(fontSize: 20),
-      titleMedium: label.copyWith(fontSize: 16),
-      titleSmall: label.copyWith(fontSize: 14),
-      bodyLarge: body.copyWith(fontSize: 16),
-      bodyMedium: body.copyWith(fontSize: 14),
-      bodySmall: body.copyWith(fontSize: 12),
-      labelLarge: label.copyWith(fontSize: 14, letterSpacing: 0.1),
-      labelMedium: label.copyWith(fontSize: 12, letterSpacing: 0.3),
-      labelSmall: label.copyWith(fontSize: 11, letterSpacing: 0.4),
-    ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-  }
+  static TextStyle _style(TypeStyleTokens tokens) => TextStyle(
+    fontFamily: family,
+    package: package,
+    fontSize: tokens.size,
+    fontWeight: FontWeight.values[tokens.weight ~/ 100 - 1],
+    height: tokens.height,
+    letterSpacing: tokens.letterSpacing,
+  );
+
+  static TextTheme textTheme(ColorScheme scheme) => TextTheme(
+    displayLarge: _style(TypeScale.displayLarge),
+    displayMedium: _style(TypeScale.displayMedium),
+    displaySmall: _style(TypeScale.displaySmall),
+    headlineLarge: _style(TypeScale.headlineLarge),
+    headlineMedium: _style(TypeScale.headlineMedium),
+    headlineSmall: _style(TypeScale.headlineSmall),
+    titleLarge: _style(TypeScale.titleLarge),
+    titleMedium: _style(TypeScale.titleMedium),
+    titleSmall: _style(TypeScale.titleSmall),
+    bodyLarge: _style(TypeScale.bodyLarge),
+    bodyMedium: _style(TypeScale.bodyMedium),
+    bodySmall: _style(TypeScale.bodySmall),
+    labelLarge: _style(TypeScale.labelLarge),
+    labelMedium: _style(TypeScale.labelMedium),
+    labelSmall: _style(TypeScale.labelSmall),
+  ).apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 }

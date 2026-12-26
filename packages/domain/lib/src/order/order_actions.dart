@@ -44,7 +44,6 @@ Result<ServiceOrder> placeOrder({
   );
 }
 
-
 Result<ServiceOrder> confirmOrder(
   ServiceOrder order, {
   required User by,
@@ -89,7 +88,6 @@ Result<ServiceOrder> cancelOrder(ServiceOrder order, {required User by, required
   }
   return Success(order.copyWith(status: next));
 }
-
 
 Result<ServiceOrder> startOrder(ServiceOrder order, {required User by, required DateTime now}) {
   if (!AccessPolicy.canHandlePet(by)) return const Failure(NotAllowed());

@@ -108,7 +108,6 @@ final class OrderBoardBloc extends Bloc<OrderBoardEvent, OrderBoardState> {
     };
   }
 
-
   bool _mayConfirm(ServiceOrder order, CenterBoard board, DateTime now) {
     final pet = board.petOf(order);
     if (pet == null) return false;

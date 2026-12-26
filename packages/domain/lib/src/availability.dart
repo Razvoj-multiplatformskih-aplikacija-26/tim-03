@@ -8,7 +8,6 @@ import 'pet/pet.dart';
 import 'result.dart';
 import 'user.dart';
 
-
 const walkTravelTime = Duration(minutes: 30);
 
 bool petIsFree({required PetId petId, required List<ServiceOrder> orders, required ServicePeriod period}) =>

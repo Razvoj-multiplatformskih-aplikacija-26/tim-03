@@ -1,0 +1,8 @@
+name: design_tokens
+description: Pet care center colors, typography and spacing as plain values, shared by the Flutter theme and the public web.
+publish_to: none
+version: 0.1.0
+
+environment:
+  sdk: ^3.13.0
+resolution: workspace
