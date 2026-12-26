@@ -15,6 +15,10 @@ String priceLabel(int dinars) {
 
 String nightsLabel(int count) => '$count ${pluralize(count, one: 'noć', few: 'noći', many: 'noći')}';
 
+String freeKennelsLabel(int count) => count == 0
+    ? 'nema slobodnih boksova'
+    : '$count ${pluralize(count, one: 'slobodan boks', few: 'slobodna boksa', many: 'slobodnih boksova')}';
+
 String hoursLabel(int count) => '$count ${pluralize(count, one: 'sat', few: 'sata', many: 'sati')}';
 
 String minutesLabel(int count) => '$count ${pluralize(count, one: 'minut', few: 'minuta', many: 'minuta')}';

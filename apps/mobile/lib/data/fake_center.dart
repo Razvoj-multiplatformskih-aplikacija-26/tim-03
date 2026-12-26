@@ -3,7 +3,7 @@ import 'package:use_cases/use_cases.dart';
 
 import 'seed.dart';
 
-final class FakeCenter implements OrderRepository, PetRepository, CenterRepository {
+final class FakeCenter implements OrderRepository, PetRepository, CenterRepository, BoardingAvailabilityRepository {
   FakeCenter({required this.clock, this.latency = const Duration(milliseconds: 700)})
     : _orders = seedOrders(clock.now());
 
@@ -33,6 +33,22 @@ final class FakeCenter implements OrderRepository, PetRepository, CenterReposito
 
   @override
   Future<OpeningHours> openingHours() async => centerOpeningHours;
+
+  @override
+  Future<Result<BoardingAvailability>> availability({required DateTime start, required StayLength nights}) async {
+    await _roundTrip();
+    final period = ServicePeriod.parse(
+      start,
+      service: ServiceType.boarding,
+      now: clock.now(),
+      openingHours: centerOpeningHours,
+      nights: nights,
+    );
+    return switch (period) {
+      Success(:final value) => Success(BoardingAvailability.of(kennels: fakeKennels, orders: _orders, period: value)),
+      Failure(:final error) => Failure(error),
+    };
+  }
 
   @override
   Future<List<Pet>> petsOf(UserId ownerId) async {

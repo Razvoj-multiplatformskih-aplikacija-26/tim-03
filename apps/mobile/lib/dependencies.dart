@@ -17,6 +17,7 @@ final class AppDependencies {
     required this.feed,
     required this.pets,
     required this.center,
+    required this.boarding,
     required this.sessions,
     required this.calendar,
     required this.clock,
@@ -44,6 +45,7 @@ final class AppDependencies {
       feed: orders,
       pets: pets,
       center: HttpCenterRepository(api),
+      boarding: HttpBoardingAvailabilityRepository(api),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
       calendar: const CalendarOrderEvents(),
       clock: clock,
@@ -57,6 +59,7 @@ final class AppDependencies {
       feed: OnlineOrdersFeed(orders: fake, pets: fake, clock: clock),
       pets: fake,
       center: fake,
+      boarding: fake,
       sessions: FakeSessions(currentOwner, signedIn: signedIn),
       calendar: const CalendarOrderEvents(),
       clock: clock,
@@ -69,6 +72,7 @@ final class AppDependencies {
   final OrdersFeed feed;
   final PetRepository pets;
   final CenterRepository center;
+  final BoardingAvailabilityRepository boarding;
 
   /// The signed-in owner comes from here, through SessionBloc, and never from the screens.
   final SessionRepository sessions;

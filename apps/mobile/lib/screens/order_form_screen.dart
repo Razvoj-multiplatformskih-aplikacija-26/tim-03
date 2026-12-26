@@ -127,6 +127,23 @@ class _OrderFormState extends State<_OrderForm> {
       _service = service;
       if (_start != null && !_startsOn(_day).contains(_start)) _start = null;
     });
+    _askForKennels();
+  }
+
+  /// The boarding stay as entered; null while something is missing or breaks a rule the form itself shows.
+  BoardingStay? get _stay {
+    final nights = _nightsInput;
+    if (_service != ServiceType.boarding || nights == null || StayLength.parse(nights).errorOrNull != null) return null;
+    return switch (_period(_start)) {
+      Success(:final value) => BoardingStay(start: value.start, nights: nights),
+      Failure() || null => null,
+    };
+  }
+
+  void _askForKennels() {
+    if (_stay case final stay?) {
+      context.read<BoardingAvailabilityBloc>().add(BoardingAvailabilityRequested(stay));
+    }
   }
 
   Future<void> _pickDay() async {
@@ -261,7 +278,10 @@ class _OrderFormState extends State<_OrderForm> {
                       items: [
                         for (final start in starts) DropdownMenuItem(value: start, child: Text(formatTime(start))),
                       ],
-                      onChanged: (start) => setState(() => _start = start),
+                      onChanged: (start) {
+                        setState(() => _start = start);
+                        _askForKennels();
+                      },
                       validator: _validateStart,
                       decoration: InputDecoration(
                         labelText: isBoarding ? 'Vreme predaje' : 'Vreme',
@@ -276,8 +296,12 @@ class _OrderFormState extends State<_OrderForm> {
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                         decoration: const InputDecoration(labelText: 'Broj noći'),
                         validator: _validateNights,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) {
+                          setState(() {});
+                          _askForKennels();
+                        },
                       ),
+                      if (_stay case final stay?) _FreeKennels(stay: stay, pet: _pet),
                     ],
                     const SizedBox(height: 16),
                     TextFormField(
@@ -316,6 +340,45 @@ class _OrderFormState extends State<_OrderForm> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Tells the owner before sending whether a kennel is free. It does not hold one: the staff assigns the kennel when
+/// they confirm the order.
+class _FreeKennels extends StatelessWidget {
+  const _FreeKennels({required this.stay, required this.pet});
+
+  final BoardingStay stay;
+  final Pet pet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Semantics(
+        liveRegion: true,
+        child: BlocBuilder<BoardingAvailabilityBloc, BoardingAvailabilityState>(
+          builder: (context, state) => switch (state) {
+            _ when state.stay != stay => const SizedBox.shrink(),
+            BoardingAvailabilityInitial() => const SizedBox.shrink(),
+            BoardingAvailabilityLoading() => const Text('Proveravam slobodne boksove…'),
+            BoardingAvailabilityLoaded(:final availability) => Text(
+              '${pet.name}: trenutno ${freeKennelsLabel(availability.freeFor(pet.size))} za ovaj boravak.',
+            ),
+            BoardingAvailabilityRejected(:final error) => Text(error.message),
+            BoardingAvailabilityFailed(:final cause) => Row(
+              children: [
+                Expanded(child: Text('Slobodni boksovi nisu učitani. ${failureMessage(cause)}')),
+                TextButton(
+                  onPressed: () => context.read<BoardingAvailabilityBloc>().add(BoardingAvailabilityRequested(stay)),
+                  child: const Text('Pokušaj ponovo'),
+                ),
+              ],
+            ),
+          },
         ),
       ),
     );
