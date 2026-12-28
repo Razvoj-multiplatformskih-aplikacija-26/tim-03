@@ -166,7 +166,7 @@ OpeningHours demoOpeningHours() => OpeningHours({
 Future<void> seedDemoData(Pool<void> database, {required DateTime now, required String? demoPassword}) async {
   if (!await CenterStore(database).isEmpty()) return;
   if (demoPassword == null || demoPassword.isEmpty) {
-    throw StateError('DEMO_PASSWORD is not set. Copy .env.example to .env in the repository root.');
+    throw StateError('DEMO_PASSWORD is not set. Run dart tool/create_env.dart in the repository root.');
   }
   await database.runTx((session) => _seed(session, now: now, demoPassword: demoPassword));
 }
