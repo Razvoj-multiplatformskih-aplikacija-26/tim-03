@@ -48,6 +48,8 @@ const _months = [
 const _weekdaysShort = ['pon', 'uto', 'sre', 'čet', 'pet', 'sub', 'ned'];
 const _monthsShort = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
 
+String weekdayName(int weekday) => _weekdays[weekday - 1];
+
 String _longDate(DateTime date) => '${_weekdays[date.weekday - 1]}, ${date.day}. ${_months[date.month - 1]}';
 
 String _shortDate(DateTime date) => '${date.day}. ${date.month}.';
@@ -162,3 +164,19 @@ String statusLabel(OrderStatus status, ServiceType service) {
     Cancelled() => 'Otkazan',
   };
 }
+
+extension PetSizeText on PetSize {
+  String get label => switch (this) {
+    PetSize.small => 'Mali ljubimac',
+    PetSize.medium => 'Srednji ljubimac',
+    PetSize.large => 'Veliki ljubimac',
+  };
+}
+
+String offerPriceLabel(Offer offer) =>
+    '${priceLabel(offer.priceInDinars)} ${offer.service.visitLength == null ? 'po noći' : 'po poseti'}';
+
+String get stayLengthLabel => 'Boravak traje od ${StayLength.min} do ${nightsLabel(StayLength.max)}.';
+
+String get cancellationNoticeLabel =>
+    'Nalog možete da otkažete najkasnije ${durationLabel(cancellationNotice)} pre početka.';
