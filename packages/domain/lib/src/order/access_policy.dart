@@ -25,5 +25,7 @@ abstract final class AccessPolicy {
 
   static bool canReject(User user) => user.role == Role.manager;
 
+  static bool canDeleteAccount(User user) => user.role == Role.owner;
+
   static bool canHandlePet(User user) => user.role.isStaff;
 }

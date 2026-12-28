@@ -17,6 +17,8 @@ final class User {
   const User({required this.id, required this.name, required this.role});
 
   final UserId id;
+
+  /// Empty once the owner has deleted the account.
   final String name;
   final Role role;
 

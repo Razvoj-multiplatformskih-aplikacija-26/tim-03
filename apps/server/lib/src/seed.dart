@@ -12,14 +12,17 @@ const _manager = User(id: UserId('u-manager'), name: 'Ivana Simić', role: Role.
 
 const _jelena = User(id: UserId('u-jelena'), name: 'Jelena Marković', role: Role.owner);
 const _petar = User(id: UserId('u-petar'), name: 'Petar Nikolić', role: Role.owner);
-const _ana = User(id: UserId('u-ana'), name: 'Ana Popović', role: Role.owner);
 const _milos = User(id: UserId('u-milos'), name: 'Miloš Stojanović', role: Role.owner);
 const _sara = User(id: UserId('u-sara'), name: 'Sara Đorđević', role: Role.owner);
 const _ivan = User(id: UserId('u-ivan'), name: 'Ivan Pavlović', role: Role.owner);
 
-const _users = [_caretaker, _caretaker2, _vet, _walker, _manager, _jelena, _petar, _ana, _milos, _sara, _ivan];
+const _users = [_caretaker, _caretaker2, _vet, _walker, _manager, _jelena, _petar, _milos, _sara, _ivan];
 
-/// One demo account for every role and two for the mobile app's owner; all share DEMO_PASSWORD from .env.
+/// The owner for checking account deletion: no pet of theirs is in the center, so the server accepts it.
+const checkAccountLogin = 'vlasnik3';
+
+/// One demo account for every role and two for the mobile app's owner; [checkAccountLogin] is the third. All share
+/// DEMO_PASSWORD from .env.
 const _logins = {
   'u-jelena': 'vlasnik1',
   'u-petar': 'vlasnik2',
@@ -66,14 +69,6 @@ const _luna = Pet(
   species: Species.dog,
   size: PetSize.medium,
 );
-const _maza = Pet(
-  id: PetId('p-maza'),
-  ownerId: UserId('u-ana'),
-  name: 'Maza',
-  species: Species.cat,
-  size: PetSize.small,
-);
-const _tom = Pet(id: PetId('p-tom'), ownerId: UserId('u-ana'), name: 'Tom', species: Species.cat, size: PetSize.small);
 const _dzeki = Pet(
   id: PetId('p-dzeki'),
   ownerId: UserId('u-milos'),
@@ -97,7 +92,7 @@ const _floki = Pet(
 );
 const _max = Pet(id: PetId('p-max'), ownerId: UserId('u-ivan'), name: 'Max', species: Species.dog, size: PetSize.large);
 
-const _pets = [_reks, _mica, _bobi, _luna, _maza, _tom, _dzeki, _kiki, _floki, _max];
+const _pets = [_reks, _mica, _bobi, _luna, _dzeki, _kiki, _floki, _max];
 
 const _offers = [
   Offer(
@@ -178,29 +173,10 @@ Future<void> seedDemoData(Pool<void> database, {required DateTime now, required 
 
 Future<void> _seed(Session database, {required DateTime now, required String demoPassword}) async {
   for (final user in _users) {
-    final login = _logins[user.id.value];
-    await database.execute(
-      Sql.named('INSERT INTO users (id, name, role, login, password_hash) VALUES (@id, @name, @role, @login, @hash)'),
-      parameters: {
-        'id': user.id.value,
-        'name': user.name,
-        'role': user.role.name,
-        'login': login,
-        'hash': login == null ? null : await hashPassword(demoPassword),
-      },
-    );
+    await _insertUser(database, user, login: _logins[user.id.value], demoPassword: demoPassword);
   }
   for (final pet in _pets) {
-    await database.execute(
-      Sql.named('INSERT INTO pets (id, owner_id, name, species, size) VALUES (@id, @owner, @name, @species, @size)'),
-      parameters: {
-        'id': pet.id.value,
-        'owner': pet.ownerId.value,
-        'name': pet.name,
-        'species': pet.species.name,
-        'size': pet.size.name,
-      },
-    );
+    await _insertPet(database, pet);
   }
   for (final kennel in _kennels) {
     await database.execute(
@@ -224,7 +200,119 @@ Future<void> _seed(Session database, {required DateTime now, required String dem
   for (final order in demoOrders(now: now, hours: hours)) {
     await store.insert(order);
   }
+  await _createCheckAccount(database, now: now, demoPassword: demoPassword);
 }
+
+/// Makes [checkAccountLogin] again after it was deleted. False when the account is still there.
+Future<bool> restoreCheckAccount(Pool<void> database, {required DateTime now, required String demoPassword}) =>
+    database.runTx((session) async {
+      final existing = await session.execute(
+        Sql.named('SELECT 1 FROM users WHERE login = @login'),
+        parameters: {'login': checkAccountLogin},
+      );
+      if (existing.isNotEmpty) return false;
+      await _createCheckAccount(session, now: now, demoPassword: demoPassword);
+      return true;
+    });
+
+/// An owner with a pending, a confirmed and a completed order. The ids are new every time: with the old user id, a
+/// token issued before the deletion would work again.
+Future<void> _createCheckAccount(Session database, {required DateTime now, required String demoPassword}) async {
+  final suffix = now.toUtc().millisecondsSinceEpoch;
+  final ana = UserId('u-ana-$suffix');
+  final maza = Pet(id: PetId('p-maza-$suffix'), ownerId: ana, name: 'Maza', species: Species.cat, size: PetSize.small);
+  final tom = Pet(id: PetId('p-tom-$suffix'), ownerId: ana, name: 'Tom', species: Species.cat, size: PetSize.small);
+  await _insertUser(
+    database,
+    User(id: ana, name: 'Ana Popović', role: Role.owner),
+    login: checkAccountLogin,
+    demoPassword: demoPassword,
+  );
+  for (final pet in [maza, tom]) {
+    await _insertPet(database, pet);
+  }
+
+  final store = CenterStore(database);
+  final hours = await store.openingHours();
+  final today = centerDay(now);
+
+  // The first [service] period on an open day, [offset] days from today or further away from it.
+  ServicePeriod visit(ServiceType service, int offset) {
+    for (var days = offset; ; days += offset < 0 ? -1 : 1) {
+      final day = DateTime(today.year, today.month, today.day + days);
+      final starts = hours.startsOn(day, length: service.visitLength!, step: ServicePeriod.step);
+      if (starts.isEmpty) continue;
+      return ServicePeriod.existing(start: starts.first, end: starts.first.add(service.visitLength!));
+    }
+  }
+
+  ServiceOrder order(Pet pet, ServiceType service, ServicePeriod period, {OrderNote? note}) => ServiceOrder(
+    id: const OrderId(''),
+    ownerId: ana,
+    petId: pet.id,
+    service: service,
+    period: period,
+    createdAt: now.subtract(const Duration(days: 12)).toUtc(),
+    note: note,
+  );
+
+  await store.insert(
+    order(
+      tom,
+      ServiceType.vetCheckup,
+      visit(ServiceType.vetCheckup, 6),
+      note: OrderNote.parse('Godišnja vakcinacija.').valueOrNull,
+    ),
+  );
+  final past = visit(ServiceType.vetCheckup, -10);
+  await store.insert(
+    order(tom, ServiceType.vetCheckup, past).copyWith(
+      status: Completed(at: past.end),
+      assigneeId: _vet.id,
+    ),
+  );
+  // Other orders may have taken the caretakers since the first start, so the domain picks the first free day.
+  for (var days = 1; days <= 30; days++) {
+    final period = visit(ServiceType.grooming, days);
+    final confirmed = confirmOrder(
+      order(maza, ServiceType.grooming, period),
+      by: _manager,
+      now: now,
+      pet: maza,
+      orders: await store.activeOrdersAround(period),
+      kennels: const [],
+      staff: await store.staff(),
+    );
+    if (confirmed case Success(:final value)) {
+      await store.insert(value);
+      break;
+    }
+  }
+}
+
+Future<void> _insertUser(Session database, User user, {required String? login, required String demoPassword}) async {
+  await database.execute(
+    Sql.named('INSERT INTO users (id, name, role, login, password_hash) VALUES (@id, @name, @role, @login, @hash)'),
+    parameters: {
+      'id': user.id.value,
+      'name': user.name,
+      'role': user.role.name,
+      'login': login,
+      'hash': login == null ? null : await hashPassword(demoPassword),
+    },
+  );
+}
+
+Future<void> _insertPet(Session database, Pet pet) => database.execute(
+  Sql.named('INSERT INTO pets (id, owner_id, name, species, size) VALUES (@id, @owner, @name, @species, @size)'),
+  parameters: {
+    'id': pet.id.value,
+    'owner': pet.ownerId.value,
+    'name': pet.name,
+    'species': pet.species.name,
+    'size': pet.size.name,
+  },
+);
 
 /// The same orders as the backoffice's fake data, dated from [now]: at least one in each of the seven states.
 /// The database gives every order its own id, so the ids here are only labels.
@@ -293,7 +381,6 @@ List<ServiceOrder> demoOrders({required DateTime now, required OpeningHours hour
   final micaStay = stay(at(-30, 10), 3);
   final maxGrooming = visit(ServiceType.grooming, at(-7, 11));
   final lunaWalk = visit(ServiceType.walk, at(-3, 9));
-  final tomVet = visit(ServiceType.vetCheckup, at(-10, 9));
 
   DateTime readyAt(ServicePeriod period) => period.end.isBefore(now) ? period.end : ago(Duration.zero);
 
@@ -310,13 +397,6 @@ List<ServiceOrder> demoOrders({required DateTime now, required OpeningHours hour
     order('o-104', _mica, ServiceType.vetCheckup, visit(ServiceType.vetCheckup, at(3, 9)), note: 'Ne jede od juče.'),
     order('o-105', _kiki, ServiceType.boarding, stay(at(7, 10), 3)),
     order('o-106', _floki, ServiceType.grooming, visit(ServiceType.grooming, at(4, 12))),
-    order(
-      'o-107',
-      _tom,
-      ServiceType.vetCheckup,
-      visit(ServiceType.vetCheckup, at(6, 12)),
-      note: 'Godišnja vakcinacija.',
-    ),
     order('o-108', _bobi, ServiceType.walk, visit(ServiceType.walk, at(8, 9))),
     order(
       'o-109',
@@ -348,14 +428,6 @@ List<ServiceOrder> demoOrders({required DateTime now, required OpeningHours hour
       ServiceType.vetCheckup,
       visit(ServiceType.vetCheckup, at(9, 10, 30)),
       assigneeId: _vet.id,
-      status: confirmed(),
-    ),
-    order(
-      'o-113',
-      _maza,
-      ServiceType.grooming,
-      visit(ServiceType.grooming, at(1, 9)),
-      assigneeId: _caretaker2.id,
       status: confirmed(),
     ),
     order(
@@ -421,14 +493,6 @@ List<ServiceOrder> demoOrders({required DateTime now, required OpeningHours hour
       lunaWalk,
       assigneeId: _walker.id,
       status: Completed(at: lunaWalk.end),
-    ),
-    order(
-      'o-122',
-      _tom,
-      ServiceType.vetCheckup,
-      tomVet,
-      assigneeId: _vet.id,
-      status: Completed(at: tomVet.end),
     ),
     order(
       'o-123',

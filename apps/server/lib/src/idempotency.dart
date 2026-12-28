@@ -22,6 +22,12 @@ final class IdempotencyKeys {
   final Duration keepFor;
   final Duration abandonedAfter;
 
+  /// Runs before every keyed request and once an hour, so a saved answer does not outlive [keepFor] by more than that.
+  Future<void> deleteExpired() => _database.execute(
+    Sql.named('DELETE FROM idempotency_keys WHERE created_at < @before'),
+    parameters: {'before': clock.now().subtract(keepFor)},
+  );
+
   Handler once(Handler handler) => (Request request) async {
     final key = request.headers[ApiHeaders.idempotencyKey]?.firstOrNull;
     if (key == null) return handler(request);
@@ -30,10 +36,7 @@ final class IdempotencyKeys {
     final fingerprint = sha256.string('${request.method.value} ${request.url.path}\n$body').hex();
     final user = currentSession.get(request).user.id.value;
     final now = clock.now();
-    await _database.execute(
-      Sql.named('DELETE FROM idempotency_keys WHERE created_at < @before'),
-      parameters: {'before': now.subtract(keepFor)},
-    );
+    await deleteExpired();
     final claimed = await _database.execute(
       Sql.named('''
         INSERT INTO idempotency_keys AS saved (user_id, key, fingerprint, created_at)

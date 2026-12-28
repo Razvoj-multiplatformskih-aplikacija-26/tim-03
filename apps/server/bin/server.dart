@@ -23,17 +23,23 @@ Future<void> main() async {
     ttl: config.sessionTtl,
     secureCookie: config.secureCookie,
   );
+  final idempotency = IdempotencyKeys(database, clock: clock);
+  await idempotency.deleteExpired();
+  final cleaning = Timer.periodic(const Duration(hours: 1), (_) async {
+    try {
+      await idempotency.deleteExpired();
+    } on Exception catch (error) {
+      // The database may be away for a while; the next hour tries again.
+      stderr.writeln('Expired idempotency keys were not deleted: $error');
+    }
+  });
   final server = RelicServer(() => IOAdapter.bind(InternetAddress(config.host), port: config.port));
   await server.mountAndStart(
-    buildHandler(
-      handlers,
-      sessions,
-      idempotency: IdempotencyKeys(database, clock: clock),
-      corsOrigins: config.corsOrigins,
-    ),
+    buildHandler(handlers, sessions, idempotency: idempotency, corsOrigins: config.corsOrigins),
   );
   stdout.writeln('Šapa server on http://${config.host}:${config.port}');
   await _stopSignal();
+  cleaning.cancel();
   await server.close();
   await database.close();
 }

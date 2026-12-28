@@ -19,10 +19,12 @@ COPY packages/use_cases packages/use_cases
 COPY apps/server apps/server
 RUN dart pub get
 RUN dart compile exe apps/server/bin/server.dart -o /server
+RUN dart compile exe apps/server/bin/restore_demo.dart -o /restore-demo
 
 FROM scratch
 COPY --from=build /runtime/ /
 COPY --from=build /server /app/server
+COPY --from=build /restore-demo /app/restore-demo
 WORKDIR /app
 ENV HOST=0.0.0.0
 USER 65532:65532

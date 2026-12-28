@@ -25,6 +25,7 @@ Handler buildHandler(
     ..post(ApiPaths.sessions, sessions.logIn)
     ..get(ApiPaths.currentSession, signedIn(sessions.current))
     ..delete(ApiPaths.currentSession, signedIn(sessions.logOut))
+    ..post(ApiPaths.accountDeletion, signedIn(sessions.deleteAccount))
     ..get(ApiPaths.board, signedIn(handlers.board))
     ..get(ApiPaths.ordersOfOwner(':ownerId'), signedIn(handlers.ordersOfOwner))
     ..get(ApiPaths.petsOfOwner(':ownerId'), signedIn(handlers.petsOfOwner))

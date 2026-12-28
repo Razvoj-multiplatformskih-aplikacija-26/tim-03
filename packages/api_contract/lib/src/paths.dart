@@ -7,6 +7,7 @@ abstract final class ApiPaths {
   static const board = '/api/v1/board';
   static const sessions = '/api/v1/sessions';
   static const currentSession = '/api/v1/sessions/current';
+  static const accountDeletion = '/api/v1/account/deletion';
 
   static String order(String id) => '$orders/$id';
 

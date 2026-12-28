@@ -14,6 +14,7 @@ extension DomainErrorMessage on DomainError {
     PetAlreadyBooked() => 'Ljubimac već ima nalog u tom periodu.',
     NoKennelAvailable() => 'Nema slobodnog boksa za izabrani period.',
     StaffNotAvailable() => 'Nema slobodnog osoblja za izabrani termin.',
+    PetInCenter() => 'Ljubimac je u centru. Nalog možete da obrišete posle preuzimanja.',
     NotAllowed() => 'Nemate pravo na ovu radnju.',
     NotFound() => 'Nalog nije pronađen.',
   };

@@ -51,6 +51,7 @@ extension DomainErrorMapping on DomainError {
       code: ErrorCodes.staffNotAvailable,
       title: 'Staff not available',
     ),
+    PetInCenter() => const ProblemDto(status: 409, code: ErrorCodes.petInCenter, title: 'Pet in the center'),
     NotAllowed() => const ProblemDto(status: 403, code: ErrorCodes.notAllowed, title: 'Not allowed'),
     NotFound() => const ProblemDto(status: 404, code: ErrorCodes.notFound, title: 'Not found'),
   };
@@ -78,6 +79,7 @@ extension ProblemMapping on ProblemDto {
     ProblemDto(code: ErrorCodes.petAlreadyBooked) => const PetAlreadyBooked(),
     ProblemDto(code: ErrorCodes.noKennelAvailable) => const NoKennelAvailable(),
     ProblemDto(code: ErrorCodes.staffNotAvailable) => const StaffNotAvailable(),
+    ProblemDto(code: ErrorCodes.petInCenter) => const PetInCenter(),
     ProblemDto(code: ErrorCodes.notAllowed) => const NotAllowed(),
     ProblemDto(code: ErrorCodes.notFound) => const NotFound(),
     _ => null,

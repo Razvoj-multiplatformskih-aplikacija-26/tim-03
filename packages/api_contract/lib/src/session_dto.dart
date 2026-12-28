@@ -17,6 +17,18 @@ final class LoginDto {
   );
 }
 
+/// The password is asked again, so a phone left unlocked is not enough to delete the account.
+final class AccountDeletionDto {
+  const AccountDeletionDto({required this.password});
+
+  final String password;
+
+  Map<String, Object?> toJson() => {'password': password};
+
+  factory AccountDeletionDto.fromJson(Map<String, Object?> json) =>
+      AccountDeletionDto(password: jsonString(json, 'password'));
+}
+
 final class SessionDto {
   const SessionDto({required this.user, required this.expiresAt, this.token});
 
