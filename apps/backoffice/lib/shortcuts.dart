@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -31,6 +32,14 @@ class RejectSelectedIntent extends Intent {
 class RefreshIntent extends Intent {
   const RefreshIntent();
 }
+
+/// Sends a form whose text field has more lines, where Enter alone starts a new one: ⌘Enter on Apple platforms and
+/// Ctrl+Enter elsewhere. In the browser the platform is the one the browser runs on.
+({SingleActivator activator, String label}) submitShortcut() => switch (defaultTargetPlatform) {
+  TargetPlatform.macOS ||
+  TargetPlatform.iOS => (activator: const SingleActivator(LogicalKeyboardKey.enter, meta: true), label: '⌘Enter'),
+  _ => (activator: const SingleActivator(LogicalKeyboardKey.enter, control: true), label: 'Ctrl+Enter'),
+};
 
 Map<ShortcutActivator, Intent> orderShortcuts() => {
   const SingleActivator(LogicalKeyboardKey.arrowDown): const MoveSelectionIntent(1),
