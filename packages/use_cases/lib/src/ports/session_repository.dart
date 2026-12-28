@@ -1,5 +1,8 @@
 import 'package:domain/domain.dart';
 
+/// Why the server ended a session on its own.
+enum SessionEnd { expired, accountDeleted }
+
 abstract interface class SessionRepository {
   Future<User?> logIn({required String username, required String password});
 
@@ -7,5 +10,5 @@ abstract interface class SessionRepository {
 
   Future<void> logOut();
 
-  Stream<void> get expirations;
+  Stream<SessionEnd> get expirations;
 }

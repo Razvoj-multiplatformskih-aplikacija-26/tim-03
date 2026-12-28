@@ -60,5 +60,5 @@ final class BackofficeDependencies {
   final LogIn logIn;
   final RestoreSession restoreSession;
   final LogOut logOut;
-  final Stream<void> sessionExpirations;
+  final Stream<SessionEnd> sessionExpirations;
 }

@@ -13,7 +13,7 @@ final class SessionBloc extends Bloc<SessionEvent, SessionState> {
     required this.restoreSession,
     required this.logOut,
     required this.admits,
-    required Stream<void> expirations,
+    required Stream<SessionEnd> expirations,
   }) : super(const SessionUnknown()) {
     on<SessionRestoreRequested>(_onRestoreRequested);
     on<SessionStarted>(_onStarted);
@@ -22,21 +22,32 @@ final class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<SessionExpired>((event, emit) {
       if (state is SignedIn) emit(const SignedOut(reason: SignOutReason.expired));
     });
-    _expirations = expirations.listen((_) => add(const SessionExpired()));
+    _expirations = expirations.listen(
+      (end) => add(switch (end) {
+        SessionEnd.expired => const SessionExpired(),
+        SessionEnd.accountDeleted => const SessionAccountDeleted(),
+      }),
+    );
   }
 
   final RestoreSession restoreSession;
   final LogOut logOut;
   final bool Function(User user) admits;
-  late final StreamSubscription<void> _expirations;
+  late final StreamSubscription<SessionEnd> _expirations;
 
   Future<void> _onRestoreRequested(SessionRestoreRequested event, Emitter<SessionState> emit) async {
     try {
       final user = await restoreSession();
       if (user == null) return emit(const SignedOut());
       add(SessionStarted(user));
-    } on RepositoryException {
-      emit(const SignedOut(reason: SignOutReason.unreachable));
+    } on RepositoryException catch (error) {
+      emit(
+        SignedOut(
+          reason: error.failure == RepositoryFailure.accountDeleted
+              ? SignOutReason.accountDeleted
+              : SignOutReason.unreachable,
+        ),
+      );
     }
   }
 
