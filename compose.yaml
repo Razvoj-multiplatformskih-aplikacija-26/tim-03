@@ -39,12 +39,21 @@ services:
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env first}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-480}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8084}
     ports:
       - "${SERVER_PORT:-8080}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
+
+  # The finished pages from `jaspr build`. The whole app is mounted, because every build replaces build/jaspr.
+  web:
+    image: nginx:1.30.9-alpine
+    ports:
+      - "8084:80"
+    volumes:
+      - ./apps/public_web:/srv/public_web:ro
+      - ./apps/public_web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
 
 volumes:
   db-data:
