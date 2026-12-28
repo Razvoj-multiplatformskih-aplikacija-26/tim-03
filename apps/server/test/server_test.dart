@@ -21,6 +21,7 @@ late Pool<void> database;
 late RelicServer server;
 late Uri base;
 late String ownerToken;
+late String otherOwnerToken;
 late String managerToken;
 late OpeningHours openingHours;
 
@@ -64,6 +65,46 @@ Future<DateTime> _freeStart() async {
     if (starts.isNotEmpty) return starts.first;
   }
 }
+
+/// A stay of one night, on days no other test uses.
+Future<ServicePeriod> _freeStay() async {
+  while (true) {
+    final day = centerDay(DateTime.now().add(Duration(days: _nextDay++)));
+    for (final start in openingHours.startsOn(day, length: ServicePeriod.step, step: ServicePeriod.step)) {
+      final stay = ServicePeriod.parse(
+        start,
+        service: ServiceType.boarding,
+        now: DateTime.now(),
+        openingHours: openingHours,
+        nights: StayLength.shortest,
+      );
+      if (stay case Success(:final value)) return value;
+    }
+  }
+}
+
+/// A boarding order written straight to the database, for owners who have no login.
+Future<String> storedStay(String petId, ServicePeriod period, {String? kennelId}) async {
+  final store = CenterStore(database);
+  final pet = (await store.pet(PetId(petId)))!;
+  final now = DateTime.now().toUtc();
+  final stored = await store.insert(
+    ServiceOrder(
+      id: const OrderId(''),
+      ownerId: pet.ownerId,
+      petId: pet.id,
+      service: ServiceType.boarding,
+      period: period,
+      createdAt: now,
+      kennelId: kennelId == null ? null : KennelId(kennelId),
+      status: kennelId == null ? const Pending() : Confirmed(confirmedBy: const UserId('u-manager'), at: now),
+    ),
+  );
+  return stored!.id.value;
+}
+
+Future<http.Response> read(String path, {required String token}) =>
+    http.get(base.replace(path: path), headers: as(token));
 
 /// A pending grooming for Reks, the dog of vlasnik1.
 Future<String> pendingOrder() async {
@@ -147,6 +188,7 @@ void main() {
     );
     base = Uri.parse('http://localhost:${server.port}');
     ownerToken = await logIn('vlasnik1', config.demoPassword!);
+    otherOwnerToken = await logIn('vlasnik2', config.demoPassword!);
     managerToken = await logIn('menadzer1', config.demoPassword!);
     final hours = await http.get(base.replace(path: ApiPaths.openingHours));
     openingHours = OpeningHoursDto.fromJson(_object(hours.body)).toDomain();
@@ -183,6 +225,81 @@ void main() {
       expect(other.statusCode, 422);
       expect(codeOf(other), ErrorCodes.idempotencyKeyReused);
       expect(await storedStatus(second), 'pending');
+    });
+  });
+
+  group('An owner and the data of another owner', () {
+    test('does not see the orders and the pets', () async {
+      final id = await pendingOrder();
+      for (final path in [ApiPaths.ordersOfOwner('u-jelena'), ApiPaths.petsOfOwner('u-jelena')]) {
+        final own = await read(path, token: ownerToken);
+        final foreign = await read(path, token: otherOwnerToken);
+        expect(jsonDecode(own.body), isNotEmpty);
+        expect(jsonDecode(foreign.body), isEmpty, reason: path);
+      }
+
+      expect((await read(ApiPaths.order(id), token: ownerToken)).statusCode, 200);
+      final foreign = await read(ApiPaths.order(id), token: otherOwnerToken);
+      expect(foreign.statusCode, 404);
+      expect(codeOf(foreign), ErrorCodes.notFound);
+    });
+
+    test('cannot cancel the order, and the order stays as it was', () async {
+      final id = await pendingOrder();
+
+      final cancelled = await cancel(id, token: otherOwnerToken);
+
+      expect(cancelled.statusCode, 404);
+      expect(await storedStatus(id), 'pending');
+    });
+
+    test('cannot place an order for the pet', () async {
+      final start = await _freeStart();
+
+      final placed = await http.post(
+        base.replace(path: ApiPaths.orders),
+        headers: as(otherOwnerToken),
+        body: jsonEncode(NewOrderDto(petId: 'p-reks', service: ServiceTypeValues.grooming, start: start).toJson()),
+      );
+
+      expect(placed.statusCode, 404);
+      final rows = await database.execute(
+        Sql.named('SELECT count(*) FROM orders WHERE starts_at = @start'),
+        parameters: {'start': start.toUtc()},
+      );
+      expect(rows.single.single, 0);
+    });
+  });
+
+  group('Two requests at the same moment', () {
+    test('R7: the last kennel goes to one order, the other stays pending', () async {
+      final period = await _freeStay();
+      // Only the kennels C1 and C2 fit a large dog.
+      await storedStay('p-dzeki', period, kennelId: 'k-c1');
+      final ids = [await storedStay('p-reks', period), await storedStay('p-max', period)];
+
+      final answers = await Future.wait(ids.map(confirm));
+
+      expect(answers.map((answer) => answer.statusCode), unorderedEquals([200, 409]));
+      final refused = answers.indexWhere((answer) => answer.statusCode == 409);
+      expect(codeOf(answers[refused]), ErrorCodes.noKennelAvailable);
+      expect(await storedStatus(ids[refused]), 'pending');
+      expect(await storedStatus(ids[1 - refused]), 'confirmed');
+    });
+
+    test('R6: one pet gets one of two orders for the same time', () async {
+      final start = await _freeStart();
+      Future<http.Response> place(String service) => http.post(
+        base.replace(path: ApiPaths.orders),
+        headers: as(ownerToken),
+        body: jsonEncode(NewOrderDto(petId: 'p-reks', service: service, start: start).toJson()),
+      );
+
+      final answers = await Future.wait([place(ServiceTypeValues.grooming), place(ServiceTypeValues.vetCheckup)]);
+
+      expect(answers.map((answer) => answer.statusCode), unorderedEquals([201, 409]));
+      final refused = answers.firstWhere((answer) => answer.statusCode == 409);
+      expect(codeOf(refused), ErrorCodes.petAlreadyBooked);
     });
   });
 
