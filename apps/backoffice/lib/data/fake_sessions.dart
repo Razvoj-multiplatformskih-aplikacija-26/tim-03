@@ -18,5 +18,5 @@ final class FakeSessions implements SessionRepository {
   Future<void> logOut() async => _current = null;
 
   @override
-  Stream<void> get expirations => const Stream.empty();
+  Stream<SessionEnd> get expirations => const Stream.empty();
 }

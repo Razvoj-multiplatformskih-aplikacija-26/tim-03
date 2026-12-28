@@ -25,5 +25,5 @@ final class FakeSessions implements SessionRepository, AccountRepository {
   }
 
   @override
-  Stream<void> get expirations => const Stream.empty();
+  Stream<SessionEnd> get expirations => const Stream.empty();
 }

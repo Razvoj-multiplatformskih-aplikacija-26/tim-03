@@ -50,9 +50,9 @@ final class ApiClient {
   final bool keepsSessionInCookie;
   final Duration timeout;
   final http.Client _http;
-  final _expirations = StreamController<void>.broadcast();
+  final _expirations = StreamController<SessionEnd>.broadcast();
 
-  Stream<void> get expirations => _expirations.stream;
+  Stream<SessionEnd> get expirations => _expirations.stream;
 
   Future<ApiAnswer> get(String path, {Map<String, String>? query}) => _send('GET', path, query: query);
 
@@ -71,9 +71,8 @@ final class ApiClient {
     final request = http.Request(method, baseUri.replace(path: path, queryParameters: query))
       ..headers.addAll(headers)
       ..headers['Accept'] = 'application/json';
-    if (!keepsSessionInCookie) {
-      if (await tokens.read() case final token?) request.headers['Authorization'] = 'Bearer $token';
-    }
+    final token = keepsSessionInCookie ? null : await tokens.read();
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (body != null) {
       request
         ..headers['Content-Type'] = 'application/json'
@@ -87,7 +86,24 @@ final class ApiClient {
     } on TimeoutException catch (cause) {
       throw RepositoryException('Server did not answer', failure: RepositoryFailure.unreachable, cause: cause);
     }
-    return _answerOf(response);
+    try {
+      return _answerOf(response);
+    } on RepositoryException catch (error) {
+      await _announceEnd(error.failure, token);
+      rethrow;
+    }
+  }
+
+  /// A late answer to an earlier [token] says nothing about the session of whoever has signed in since.
+  Future<void> _announceEnd(RepositoryFailure failure, String? token) async {
+    final end = switch (failure) {
+      RepositoryFailure.sessionExpired => SessionEnd.expired,
+      RepositoryFailure.accountDeleted => SessionEnd.accountDeleted,
+      _ => null,
+    };
+    if (end == null) return;
+    if (!keepsSessionInCookie && await tokens.read() != token) return;
+    _expirations.add(end);
   }
 
   ApiAnswer _answerOf(http.Response response) {
@@ -99,8 +115,10 @@ final class ApiClient {
     if (status >= 400 && status < 500 && json is Map<String, Object?>) {
       final problem = readJson(() => ProblemDto.fromJson(json));
       if (problem.code case ErrorCodes.sessionExpired || ErrorCodes.signInRequired) {
-        _expirations.add(null);
         throw const RepositoryException('Session expired', failure: RepositoryFailure.sessionExpired);
+      }
+      if (problem.code == ErrorCodes.accountDeleted) {
+        throw const RepositoryException('Account deleted', failure: RepositoryFailure.accountDeleted);
       }
       if (problem.code == ErrorCodes.idempotencyKeyInUse) {
         throw const RepositoryException('The same change is still running', failure: RepositoryFailure.unavailable);

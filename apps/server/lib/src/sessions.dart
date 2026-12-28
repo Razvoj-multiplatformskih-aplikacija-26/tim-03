@@ -20,6 +20,7 @@ final currentSession = ContextProperty<Session>('session');
 
 const _signInRequired = ProblemDto(status: 401, code: ErrorCodes.signInRequired, title: 'Sign in required');
 const _sessionExpired = ProblemDto(status: 401, code: ErrorCodes.sessionExpired, title: 'Session expired');
+const _accountDeleted = ProblemDto(status: 401, code: ErrorCodes.accountDeleted, title: 'Account deleted');
 const _invalidCredentials = ProblemDto(status: 401, code: ErrorCodes.invalidCredentials, title: 'Invalid credentials');
 const _wrongPassword = ProblemDto(status: 403, code: ErrorCodes.invalidCredentials, title: 'Wrong password');
 const _algorithm = JWTAlgorithm.HS256;
@@ -42,14 +43,18 @@ final class SessionHandlers {
   final Future<String> _noAccountHash;
 
   /// The token only says who asks and until when. The user is read from the database on every request, one lookup by
-  /// primary key, so a token issued before the account was deleted stops working at once.
+  /// primary key, so a token issued before the account was deleted stops working at once. A deleted account has its own
+  /// code, also after the token has expired: the phone that never got the answer to the deletion learns of it here.
   Handler signedIn(Handler handler) => (Request request) async {
     final token = _tokenOf(request);
     if (token == null) return _unauthorized(_signInRequired);
     final verified = _verify(token);
     if (verified == null) return _unauthorized(_sessionExpired);
     final user = await accounts.user(verified.userId);
-    if (user == null) return _unauthorized(_sessionExpired);
+    if (user == null) {
+      return _unauthorized(await accounts.isDeleted(verified.userId) ? _accountDeleted : _sessionExpired);
+    }
+    if (!verified.expiresAt.isAfter(clock.now())) return _unauthorized(_sessionExpired);
     currentSession[request] = Session(user: user, expiresAt: verified.expiresAt);
     return handler(request);
   };
@@ -115,10 +120,11 @@ final class SessionHandlers {
     );
   }
 
+  /// Null for a token this server did not sign. The caller checks [expiresAt].
   ({UserId userId, DateTime expiresAt})? _verify(String token) {
     try {
       if (JWT.decode(token).header?['alg'] != _algorithm.name) return null;
-      return switch (JWT.verify(token, _key).payload) {
+      return switch (JWT.verify(token, _key, checkExpiresIn: false).payload) {
         {'sub': final String id, 'exp': final int exp} => (
           userId: UserId(id),
           expiresAt: DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true),

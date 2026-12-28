@@ -163,7 +163,7 @@ void main() {
 
     test('an expired session is announced to the app', () async {
       final api = apiOver((request) async => problem(401, ErrorCodes.sessionExpired));
-      final announced = expectLater(api.expirations, emits(null));
+      final announced = expectLater(api.expirations, emits(SessionEnd.expired));
 
       await expectLater(HttpOrderRepository(api).ordersOf(owner.id), failsWith(RepositoryFailure.sessionExpired));
       await announced;

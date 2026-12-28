@@ -30,6 +30,14 @@ final class AccountStore {
     return rows.isEmpty ? null : _user(rows.single);
   }
 
+  Future<bool> isDeleted(UserId id) async {
+    final rows = await _database.execute(
+      Sql.named('SELECT 1 FROM users WHERE id = @id AND deleted_at IS NOT NULL'),
+      parameters: {'id': id.value},
+    );
+    return rows.isNotEmpty;
+  }
+
   /// Removes the personal data of [user] and cancels the orders that have not begun, all in one transaction. The
   /// row locks make a confirmation or a new order that runs at the same time wait for the outcome.
   Future<Result<void>> delete(User user, {required DateTime at}) => _database.runTx((transaction) async {

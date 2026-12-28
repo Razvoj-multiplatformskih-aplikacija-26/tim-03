@@ -27,8 +27,10 @@ final class HttpSessionRepository implements SessionRepository {
       final answer = await _api.get(ApiPaths.currentSession);
       return accepted<User>(answer, (json) => SessionDto.fromJson(object(json)).user.toDomain());
     } on RepositoryException catch (error) {
-      if (error.failure != RepositoryFailure.sessionExpired) rethrow;
+      final deleted = error.failure == RepositoryFailure.accountDeleted;
+      if (!deleted && error.failure != RepositoryFailure.sessionExpired) rethrow;
       await _api.tokens.clear();
+      if (deleted) rethrow;
       return null;
     }
   }
@@ -43,5 +45,5 @@ final class HttpSessionRepository implements SessionRepository {
   }
 
   @override
-  Stream<void> get expirations => _api.expirations;
+  Stream<SessionEnd> get expirations => _api.expirations;
 }

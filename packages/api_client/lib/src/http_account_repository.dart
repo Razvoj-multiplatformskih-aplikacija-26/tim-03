@@ -10,7 +10,15 @@ final class HttpAccountRepository implements AccountRepository {
 
   @override
   Future<AccountDeletionAnswer> delete({required String password}) async {
-    final answer = await _api.post(ApiPaths.accountDeletion, body: AccountDeletionDto(password: password).toJson());
+    final ApiAnswer answer;
+    try {
+      answer = await _api.post(ApiPaths.accountDeletion, body: AccountDeletionDto(password: password).toJson());
+    } on RepositoryException catch (error) {
+      // The server deleted it on an earlier attempt, and that answer never arrived.
+      if (error.failure != RepositoryFailure.accountDeleted) rethrow;
+      await _api.tokens.clear();
+      return const AccountDeleted();
+    }
     switch (answer) {
       case ApiRefused(problem: ProblemDto(code: ErrorCodes.invalidCredentials)):
         return const AccountPasswordWrong();

@@ -97,7 +97,8 @@ Otkazivanje se prvo upiše u bazu, zajedno sa nalogom u stanju „otkazan“, u 
 | Odgovor na prvu operaciju u redu | Šta red radi |
 |---|---|
 | nema veze, istek od 10 s, 5xx, 409 `idempotency-key-in-use` | operacija ostaje prva i šalje se ponovo pri sledećoj prilici |
-| 401 (prijava istekla) | red staje dok se **isti** vlasnik ponovo ne prijavi |
+| 401 `session-expired` (prijava istekla) | red staje dok se **isti** vlasnik ponovo ne prijavi |
+| 401 `account-deleted` (nalog obrisan, a odgovor na brisanje izgubljen) | red se briše sa ostalim podacima vlasnika |
 | 2xx | operacija izlazi iz reda, a nalog iz odgovora ide u lokalnu bazu |
 | 2xx sa `Idempotent-Replayed: true` | operacija izlazi iz reda, a nalog se **ponovo čita** sa servera, jer sačuvan odgovor opisuje stanje iz prve obrade |
 | 409 `invalid-transition`, 422 (`cancellation-too-late`), 403, 404 | operacija se više ne šalje; razlog se upisuje u red, nalog se vraća na stanje sa servera, a vlasnik vidi traku dok ne pritisne „U redu“ |

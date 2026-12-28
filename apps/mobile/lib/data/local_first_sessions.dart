@@ -23,7 +23,7 @@ final class LocalFirstSessions implements SessionRepository {
   }
 
   /// Without the server, or when it fails, the remembered owner stays signed in. When the server says there is no
-  /// session, the cache is cleared.
+  /// session, the cache is cleared, and when it says the account is deleted, everything about the owner goes.
   @override
   Future<User?> current() async {
     try {
@@ -36,6 +36,7 @@ final class LocalFirstSessions implements SessionRepository {
       return user;
     } on RepositoryException catch (error) {
       if (error.failure case RepositoryFailure.unreachable || RepositoryFailure.serverError) return _remembered();
+      if (error.failure == RepositoryFailure.accountDeleted) await database.forgetSignedInOwner();
       rethrow;
     }
   }
@@ -44,14 +45,24 @@ final class LocalFirstSessions implements SessionRepository {
   Future<void> logOut() async {
     try {
       await remote.logOut();
+    } on RepositoryException catch (error) {
+      if (error.failure == RepositoryFailure.accountDeleted) await database.forgetSignedInOwner();
+      rethrow;
     } finally {
       await database.clearCache();
     }
   }
 
-  /// The cache is cleared before anyone hears that the session expired.
+  /// The device is cleaned before anyone hears that the session ended. After an expired session the queue stays for
+  /// the same owner; a deleted account has no one left to send it.
   @override
-  Stream<void> get expirations => remote.expirations.asyncMap((_) => database.clearCache());
+  Stream<SessionEnd> get expirations => remote.expirations.asyncMap((end) async {
+    await switch (end) {
+      SessionEnd.expired => database.clearCache(),
+      SessionEnd.accountDeleted => database.forgetSignedInOwner(),
+    };
+    return end;
+  });
 
   Future<void> _remember(User user) async {
     final remembered = await _remembered();

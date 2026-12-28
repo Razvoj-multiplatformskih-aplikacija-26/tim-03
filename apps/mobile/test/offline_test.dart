@@ -19,9 +19,9 @@ const manager = User(id: UserId('u-manager'), name: 'Ivana Simić', role: Role.m
 final class FakeServerSessions implements SessionRepository {
   bool reachable = true;
   User user = currentOwner;
-  final _expirations = StreamController<void>.broadcast();
+  final _expirations = StreamController<SessionEnd>.broadcast();
 
-  void expire() => _expirations.add(null);
+  void expire() => _expirations.add(SessionEnd.expired);
 
   @override
   Future<User?> logIn({required String username, required String password}) async => user;
@@ -38,7 +38,7 @@ final class FakeServerSessions implements SessionRepository {
   }
 
   @override
-  Stream<void> get expirations => _expirations.stream;
+  Stream<SessionEnd> get expirations => _expirations.stream;
 }
 
 /// The server's end of the queue: it decides on its own state, like changeStatus on the server, and remembers
