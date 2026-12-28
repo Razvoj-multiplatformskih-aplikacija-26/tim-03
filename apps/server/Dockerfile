@@ -20,11 +20,13 @@ COPY apps/server apps/server
 RUN dart pub get
 RUN dart compile exe apps/server/bin/server.dart -o /server
 RUN dart compile exe apps/server/bin/restore_demo.dart -o /restore-demo
+RUN dart compile exe apps/server/bin/delete_account.dart -o /delete-account
 
 FROM scratch
 COPY --from=build /runtime/ /
 COPY --from=build /server /app/server
 COPY --from=build /restore-demo /app/restore-demo
+COPY --from=build /delete-account /app/delete-account
 WORKDIR /app
 ENV HOST=0.0.0.0
 USER 65532:65532
