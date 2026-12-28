@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../shortcuts.dart';
+
 Future<String?> askRejectionReason(BuildContext context, {required String orderLabel}) {
   return showDialog<String>(
     context: context,
@@ -29,31 +31,41 @@ class _ReasonDialogState extends State<_ReasonDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Odbiti nalog?'),
-      content: SizedBox(
-        width: 400,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${widget.orderLabel}. Odbijanje ne može da se poništi; vlasnik vidi razlog.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _reason,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 4,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(labelText: 'Razlog', hintText: 'Na primer: nema mesta u tom periodu.'),
-            ),
-          ],
+    final submit = submitShortcut();
+    return CallbackShortcuts(
+      bindings: {submit.activator: _reject},
+      child: AlertDialog(
+        title: const Text('Odbiti nalog?'),
+        content: SizedBox(
+          width: 400,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('${widget.orderLabel}. Odbijanje ne može da se poništi; vlasnik vidi razlog.'),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _reason,
+                autofocus: true,
+                minLines: 2,
+                maxLines: 4,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Razlog',
+                  hintText: 'Na primer: nema mesta u tom periodu.',
+                ),
+              ),
+            ],
+          ),
         ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Odustani')),
+          Tooltip(
+            message: 'Odbij nalog (${submit.label})',
+            child: FilledButton(onPressed: _reject, child: const Text('Odbij nalog')),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Odustani')),
-        FilledButton(onPressed: _reject, child: const Text('Odbij nalog')),
-      ],
     );
   }
 }
