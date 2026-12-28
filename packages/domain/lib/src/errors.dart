@@ -102,6 +102,11 @@ final class StaffNotAvailable extends DomainError {
   const StaffNotAvailable();
 }
 
+/// The account cannot be deleted while a pet of the owner is in the center.
+final class PetInCenter extends DomainError {
+  const PetInCenter();
+}
+
 final class NotAllowed extends DomainError {
   const NotAllowed();
 }

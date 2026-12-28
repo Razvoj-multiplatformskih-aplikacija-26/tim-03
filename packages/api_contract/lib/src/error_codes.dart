@@ -9,6 +9,7 @@ abstract final class ErrorCodes {
   static const petAlreadyBooked = 'pet-already-booked';
   static const noKennelAvailable = 'no-kennel-available';
   static const staffNotAvailable = 'staff-not-available';
+  static const petInCenter = 'pet-in-center';
   static const notAllowed = 'not-allowed';
   static const notFound = 'not-found';
   static const badRequest = 'bad-request';

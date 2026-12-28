@@ -80,6 +80,7 @@ void main() {
       const PetAlreadyBooked(),
       const NoKennelAvailable(),
       const StaffNotAvailable(),
+      const PetInCenter(),
       const NotAllowed(),
       const NotFound(),
     ];
