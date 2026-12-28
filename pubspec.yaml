@@ -9,6 +9,7 @@ workspace:
   - apps/mobile
   - apps/backoffice
   - apps/server
+  - apps/public_web
   - packages/domain
   - packages/use_cases
   - packages/api_contract
