@@ -1,6 +1,8 @@
 name: CI
 
 # Every branch lives in this repository, so a pull request is already covered by the push to its branch.
+# A branch runs the tests. main and a v* tag also build every app for release, which takes longer and needs a macOS
+# runner, and the whole organization shares five of those.
 on:
   push:
 
@@ -67,9 +69,9 @@ jobs:
       - name: Resolve the workspace
         run: flutter pub get
 
-      - name: Start PostgreSQL with the example settings
+      - name: Start PostgreSQL with new secrets
         run: |
-          cp .env.example .env
+          dart tool/create_env.dart
           docker compose up -d --wait db
 
       - name: Test the server against the database
@@ -99,3 +101,364 @@ jobs:
       - name: Test the backoffice
         working-directory: apps/backoffice
         run: flutter test
+
+  # The jobs that need this one are skipped together with it, so on other branches only the tests above run.
+  version:
+    name: Version of the release builds
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      name: ${{ steps.version.outputs.name }}
+      defines: ${{ steps.version.outputs.defines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # v1.2.0 builds 1.2.0, and so does v1.2.0-rc1. The build number (Android versionCode) is the number of the run,
+      # which only grows.
+      - name: Take the version from the tag, or from the mobile app on main
+        id: version
+        env:
+          SERVER_URL: ${{ vars.SERVER_URL }}
+        run: |
+          name=$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' apps/mobile/pubspec.yaml)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            name="${GITHUB_REF_NAME#v}"
+            name="${name%%-*}"
+          fi
+          if [[ ! "$name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::A release tag looks like v1.2.0, got $GITHUB_REF_NAME"
+            exit 1
+          fi
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          if [ -n "$SERVER_URL" ]; then
+            echo "defines=--dart-define=SERVER_URL=$SERVER_URL" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No SERVER_URL variable: the apps look for the server on the same computer."
+          fi
+          echo "Version $name, build number $GITHUB_RUN_NUMBER" >> "$GITHUB_STEP_SUMMARY"
+
+  android:
+    name: Android app bundle
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      DEFINES: ${{ needs.version.outputs.defines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Cache Gradle downloads
+        uses: gradle/actions/setup-gradle@v6
+
+      # Without the key the job stops: a bundle signed with the debug key cannot be published.
+      - name: Put the upload key where Gradle looks for it
+        working-directory: apps/mobile/android
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          for name in UPLOAD_KEYSTORE_BASE64 UPLOAD_KEYSTORE_PASSWORD UPLOAD_KEY_ALIAS UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret $name is missing."
+              exit 1
+            fi
+          done
+          echo "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/upload.jks"
+            echo "storePassword=$UPLOAD_KEYSTORE_PASSWORD"
+            echo "keyAlias=$UPLOAD_KEY_ALIAS"
+            echo "keyPassword=$UPLOAD_KEY_PASSWORD"
+          } > key.properties
+
+      - name: Build
+        working-directory: apps/mobile
+        run: |
+          flutter build appbundle --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER" $DEFINES
+          mv build/app/outputs/bundle/release/app-release.aab build/sapa-mobile.aab
+
+      - name: Show the certificate, to compare with the README
+        working-directory: apps/mobile
+        run: |
+          fingerprint=$(keytool -printcert -jarfile build/sapa-mobile.aab | sed -n 's/^.*SHA256: *//p' | head -1)
+          if [ -z "$fingerprint" ]; then
+            echo "::error::The app bundle is not signed."
+            exit 1
+          fi
+          echo "App bundle signed with SHA-256 \`$fingerprint\`" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mobile-android
+          path: apps/mobile/build/sapa-mobile.aab
+          if-no-files-found: error
+          retention-days: 30
+
+  android-integration:
+    name: Integration test on an Android emulator
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Cache Gradle downloads
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Let the emulator use KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          working-directory: apps/mobile
+          script: flutter test integration_test
+
+  ios:
+    name: iOS app without signing
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      DEFINES: ${{ needs.version.outputs.defines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Build
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --release --no-codesign --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER" $DEFINES
+          ditto -c -k --keepParent build/ios/iphoneos/Runner.app build/sapa-ios-unsigned.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mobile-ios
+          path: apps/mobile/build/sapa-ios-unsigned.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    name: Backoffice and mobile app for Windows
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      DEFINES: ${{ needs.version.outputs.defines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install unzip, which the Flutter setup needs on Windows
+        run: choco install unzip --no-progress -y
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Build both apps
+        shell: bash
+        run: |
+          for app in backoffice mobile; do
+            (cd "apps/$app" && flutter build windows --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER" $DEFINES)
+          done
+
+      - name: Package the backoffice as an MSIX signed with a test certificate
+        shell: pwsh
+        run: ./apps/backoffice/tool/make_msix.ps1 -Version $env:VERSION
+
+      - name: Install the MSIX the way a staff computer would
+        shell: pwsh
+        working-directory: apps/backoffice/build/windows
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Certificate -FilePath sapa-test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          Add-AppxPackage sapa-backoffice.msix
+          $installed = Get-AppxPackage rs.raf.tim03.backoffice
+          if (-not $installed) { throw 'The package is not installed.' }
+          $installed | Format-List Name, Version, Publisher
+
+      - name: Zip the mobile app for Windows
+        shell: pwsh
+        run: Compress-Archive apps/mobile/build/windows/x64/runner/Release/* apps/mobile/build/sapa-mobile-windows.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backoffice-windows
+          path: |
+            apps/backoffice/build/windows/sapa-backoffice.msix
+            apps/backoffice/build/windows/sapa-test.cer
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mobile-windows
+          path: apps/mobile/build/sapa-mobile-windows.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  backoffice-web:
+    name: Backoffice for the web
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+      DEFINES: ${{ needs.version.outputs.defines }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Build
+        working-directory: apps/backoffice
+        run: |
+          flutter build web --release --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER" $DEFINES
+          (cd build/web && zip -qr ../sapa-backoffice-web.zip .)
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backoffice-web
+          path: apps/backoffice/build/sapa-backoffice-web.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  # The pages are built from the server's data, so this job runs the whole system, as on our computers.
+  server-and-public-web:
+    name: Server image and public web
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Resolve the workspace
+        run: flutter pub get
+
+      - name: Start the system with new secrets
+        run: |
+          dart tool/create_env.dart
+          docker compose up -d --build
+          curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors http://localhost:8080/health
+
+      - name: Build the static pages from the running server
+        working-directory: apps/public_web
+        run: |
+          dart pub global activate jaspr_cli 0.23.5
+          dart pub global run jaspr_cli:jaspr build
+
+      - name: Check every page, and that a missing one answers 404
+        run: sh apps/public_web/tool/check_pages.sh
+
+      - name: Save the server image and the pages as files
+        run: |
+          docker tag sapa-server "sapa-server:$VERSION"
+          docker save "sapa-server:$VERSION" | gzip > sapa-server.tar.gz
+          (cd apps/public_web/build/jaspr && zip -qr ../sapa-public-web.zip . -x 'packages/*')
+          echo "Server image \`sapa-server:$VERSION\`: \`docker load -i sapa-server.tar.gz\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Show what the system printed
+        if: failure()
+        run: docker compose logs
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server
+          path: sapa-server.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: public-web
+          path: apps/public_web/build/sapa-public-web.zip
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs:
+      - shared-packages
+      - server
+      - apps
+      - android
+      - android-integration
+      - ios
+      - windows
+      - backoffice-web
+      - server-and-public-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: builds
+          merge-multiple: true
+
+      - name: Publish the release with every build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $prerelease builds/*
