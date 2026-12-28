@@ -83,7 +83,10 @@ final class PostgresCenter
     );
     if (decided case Failure(:final error)) return Failure(error);
     try {
-      return Success(await _store.insert(decided.valueOrNull!));
+      return switch (await _store.insert(decided.valueOrNull!)) {
+        final stored? => Success(stored),
+        null => const Failure(NotFound()),
+      };
     } on ServerException catch (error) {
       if (error.code != exclusionViolation) rethrow;
       return const Failure(PetAlreadyBooked());

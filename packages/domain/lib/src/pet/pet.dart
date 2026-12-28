@@ -12,6 +12,8 @@ final class Pet {
 
   final PetId id;
   final UserId ownerId;
+
+  /// Empty once the owner has deleted the account.
   final String name;
   final Species species;
   final PetSize size;

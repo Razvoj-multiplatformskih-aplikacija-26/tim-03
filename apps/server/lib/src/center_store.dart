@@ -102,17 +102,21 @@ final class CenterStore {
     {'from': period.start.subtract(walkTravelTime), 'to': period.end.add(walkTravelTime)},
   );
 
-  /// Stores a new order; the database gives it its id.
-  Future<ServiceOrder> insert(ServiceOrder order) async {
+  /// Stores a new order; the database gives it its id. Null when the owner has deleted the account: FOR SHARE waits
+  /// for a deletion that is running, so no order is left behind it.
+  Future<ServiceOrder?> insert(ServiceOrder order) async {
     final (:kind, :by, :at, :reason) = _statusColumns(order.status);
     final rows = await _database.execute(
       Sql.named('''
         INSERT INTO orders
           (owner_id, pet_id, service, starts_at, ends_at, busy_until, note, kennel_id, assignee_id,
            status, status_by, status_at, status_reason, created_at)
-        VALUES
-          (@owner, @pet, @service, @starts, @ends, @busyUntil, @note, @kennel, @assignee,
-           @status, @statusBy, @statusAt, @reason, @created)
+        SELECT id, @pet:text, @service:text, @starts:timestamptz, @ends:timestamptz, @busyUntil:timestamptz,
+               @note:text, @kennel:text, @assignee:text,
+               @status:text, @statusBy:text, @statusAt:timestamptz, @reason:text, @created:timestamptz
+        FROM users
+        WHERE id = @owner:text AND deleted_at IS NULL
+        FOR SHARE
         RETURNING id::text
       '''),
       parameters: {
@@ -132,6 +136,7 @@ final class CenterStore {
         'created': order.createdAt.toUtc(),
       },
     );
+    if (rows.isEmpty) return null;
     return ServiceOrder(
       id: OrderId(rows.single[0]! as String),
       ownerId: order.ownerId,
@@ -181,7 +186,7 @@ final class CenterStore {
         Pet(
           id: PetId(row[0]! as String),
           ownerId: UserId(row[1]! as String),
-          name: row[2]! as String,
+          name: row[2] as String? ?? '',
           species: Species.values.byName(row[3]! as String),
           size: PetSize.values.byName(row[4]! as String),
         ),
@@ -210,7 +215,7 @@ DateTime _busyUntil(ServiceOrder order) =>
     order.service == ServiceType.walk ? order.period.end.add(walkTravelTime) : order.period.end;
 
 User _user(ResultRow row) =>
-    User(id: UserId(row[0]! as String), name: row[1]! as String, role: Role.values.byName(row[2]! as String));
+    User(id: UserId(row[0]! as String), name: row[1] as String? ?? '', role: Role.values.byName(row[2]! as String));
 
 ServiceOrder _order(Map<String, dynamic> row) => ServiceOrder(
   id: OrderId(row['id'] as String),
