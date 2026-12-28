@@ -7,6 +7,7 @@ import 'data/calendar_order_events.dart';
 import 'data/fake_center.dart';
 import 'data/fake_sessions.dart';
 import 'data/local/local_database.dart';
+import 'data/local_first_accounts.dart';
 import 'data/local_first_orders.dart';
 import 'data/local_first_sessions.dart';
 import 'data/seed.dart';
@@ -19,6 +20,7 @@ final class AppDependencies {
     required this.center,
     required this.boarding,
     required this.sessions,
+    required this.accounts,
     required this.calendar,
     required this.clock,
   });
@@ -47,12 +49,14 @@ final class AppDependencies {
       center: HttpCenterRepository(api),
       boarding: HttpBoardingAvailabilityRepository(api),
       sessions: LocalFirstSessions(remote: HttpSessionRepository(api), database: database),
+      accounts: LocalFirstAccounts(remote: HttpAccountRepository(api), database: database),
       calendar: const CalendarOrderEvents(),
       clock: clock,
     );
   }
 
   factory AppDependencies.fake({Clock clock = const SystemClock(), Duration? latency, bool signedIn = true}) {
+    final sessions = FakeSessions(currentOwner, signedIn: signedIn);
     final fake = latency == null ? FakeCenter(clock: clock) : FakeCenter(clock: clock, latency: latency);
     return AppDependencies(
       orders: fake,
@@ -60,7 +64,8 @@ final class AppDependencies {
       pets: fake,
       center: fake,
       boarding: fake,
-      sessions: FakeSessions(currentOwner, signedIn: signedIn),
+      sessions: sessions,
+      accounts: sessions,
       calendar: const CalendarOrderEvents(),
       clock: clock,
     );
@@ -76,6 +81,7 @@ final class AppDependencies {
 
   /// The signed-in owner comes from here, through SessionBloc, and never from the screens.
   final SessionRepository sessions;
+  final AccountRepository accounts;
 
   /// The phone's calendar through the plugin; on a platform without native code it answers that it does not know.
   final OrderCalendar calendar;

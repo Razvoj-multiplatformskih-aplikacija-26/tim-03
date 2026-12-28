@@ -8,6 +8,7 @@ import 'package:use_cases/use_cases.dart';
 
 import '../data/fake_center.dart';
 import '../dependencies.dart';
+import 'account_screen.dart';
 import 'connection_status.dart';
 import 'log_out_button.dart';
 import 'order_queue.dart';
@@ -66,6 +67,7 @@ class MyOrdersScreen extends StatelessWidget {
                   onPressed: () => bloc.add(const MyOrdersRequested()),
                 ),
                 const _FakeDataMenu(),
+                const AccountButton(),
                 const LogOutButton(),
               ],
               bottom: switch (state) {

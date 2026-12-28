@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:use_cases/use_cases.dart';
 
 import 'dependencies.dart';
+import 'screens/account_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/my_orders_screen.dart';
 import 'screens/order_detail_screen.dart';
@@ -52,6 +53,14 @@ GoRouter createRouter(SessionBloc session, {required Listenable sessionChanges})
 List<RouteBase> _routes(GlobalKey<NavigatorState> rootNavigatorKey) => [
   GoRoute(path: '/start', builder: (context, state) => const SessionCheckScreen()),
   GoRoute(path: '/login', builder: (context, state) => const SignInScreen()),
+  GoRoute(
+    path: '/account',
+    builder: (context, state) => BlocProvider(
+      create: (context) =>
+          AccountDeletionBloc(deleteAccount: DeleteAccount(accounts: context.read<AppDependencies>().accounts)),
+      child: const AccountScreen(),
+    ),
+  ),
   StatefulShellRoute.indexedStack(
     builder: (context, state, shell) => HomeShell(shell: shell),
     branches: [
