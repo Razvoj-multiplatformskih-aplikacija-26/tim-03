@@ -18,6 +18,7 @@ final class SessionBloc extends Bloc<SessionEvent, SessionState> {
     on<SessionRestoreRequested>(_onRestoreRequested);
     on<SessionStarted>(_onStarted);
     on<SessionLogOutRequested>(_onLogOutRequested);
+    on<SessionAccountDeleted>((event, emit) => emit(const SignedOut(reason: SignOutReason.accountDeleted)));
     on<SessionExpired>((event, emit) {
       if (state is SignedIn) emit(const SignedOut(reason: SignOutReason.expired));
     });

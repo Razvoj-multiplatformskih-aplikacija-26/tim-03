@@ -21,3 +21,8 @@ final class SessionLogOutRequested extends SessionEvent {
 final class SessionExpired extends SessionEvent {
   const SessionExpired();
 }
+
+/// The owner deleted the account, and the session went with it, so there is nothing left to log out of.
+final class SessionAccountDeleted extends SessionEvent {
+  const SessionAccountDeleted();
+}

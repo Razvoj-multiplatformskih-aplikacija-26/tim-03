@@ -162,8 +162,8 @@ class _OrderRow extends StatelessWidget {
                   Text(orderHoursLabel(order), style: muted),
                 ],
               ),
-              Text(board.petOf(order)?.name ?? '—', overflow: TextOverflow.ellipsis),
-              Text(board.ownerOf(order)?.name ?? '—', overflow: TextOverflow.ellipsis),
+              Text(board.petOf(order)?.displayName ?? '—', overflow: TextOverflow.ellipsis),
+              Text(board.ownerOf(order)?.displayName ?? '—', overflow: TextOverflow.ellipsis),
               Row(
                 children: [
                   Icon(serviceIcon(order.service), size: 18, color: scheme.primary),

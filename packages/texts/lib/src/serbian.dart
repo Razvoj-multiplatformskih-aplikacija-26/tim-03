@@ -137,6 +137,9 @@ extension RoleText on Role {
 }
 
 extension PetText on Pet {
+  /// The name of a pet goes when its owner deletes the account; the species and the size stay.
+  String get displayName => name.isEmpty ? description : name;
+
   String get description {
     final speciesLabel = switch (species) {
       Species.dog => 'Pas',
@@ -180,3 +183,8 @@ String get stayLengthLabel => 'Boravak traje od ${StayLength.min} do ${nightsLab
 
 String get cancellationNoticeLabel =>
     'Nalog možete da otkažete najkasnije ${durationLabel(cancellationNotice)} pre početka.';
+
+extension UserText on User {
+  /// An owner who has deleted the account has no name.
+  String get displayName => name.isEmpty ? 'Obrisan nalog' : name;
+}

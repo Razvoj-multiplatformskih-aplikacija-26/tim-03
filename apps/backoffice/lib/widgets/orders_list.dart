@@ -105,12 +105,12 @@ class _OrderItem extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${board.petOf(order)?.name ?? '—'} · ${order.service.label}',
+                        '${board.petOf(order)?.displayName ?? '—'} · ${order.service.label}',
                         style: theme.textTheme.titleSmall,
                         overflow: TextOverflow.ellipsis,
                       ),
                       Text('${orderDayLabel(order)} · ${orderHoursLabel(order)}', style: muted),
-                      Text(board.ownerOf(order)?.name ?? '—', style: muted, overflow: TextOverflow.ellipsis),
+                      Text(board.ownerOf(order)?.displayName ?? '—', style: muted, overflow: TextOverflow.ellipsis),
                     ],
                   ),
                 ),

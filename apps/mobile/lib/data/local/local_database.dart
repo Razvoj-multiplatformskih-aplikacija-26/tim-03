@@ -74,4 +74,11 @@ class LocalDatabase extends _$LocalDatabase {
     await delete(refreshes).go();
     await delete(signedInUsers).go();
   });
+
+  /// The owner deleted the account, so the changes waiting in the queue go too: nobody will sign in to send them.
+  Future<void> forgetSignedInOwner() => transaction(() async {
+    final owner = selectOnly(signedInUsers)..addColumns([signedInUsers.id]);
+    await (delete(outbox)..where((change) => change.ownerId.isInQuery(owner))).go();
+    await clearCache();
+  });
 }
