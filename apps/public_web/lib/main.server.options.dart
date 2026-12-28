@@ -11,6 +11,7 @@ import 'package:public_web/components/opening_hours_table.dart'
 import 'package:public_web/components/site_header.dart' as _site_header;
 import 'package:public_web/pages/offer_page.dart' as _offer_page;
 import 'package:public_web/pages/offers_page.dart' as _offers_page;
+import 'package:public_web/pages/privacy_page.dart' as _privacy_page;
 import 'package:public_web/app.dart' as _app;
 
 /// Default [ServerOptions] for use with your Jaspr project.
@@ -45,6 +46,7 @@ ServerOptions get defaultServerOptions => ServerOptions(
     ..._site_header.SiteHeader.styles,
     ..._offer_page.OfferPage.styles,
     ..._offers_page.OffersPage.styles,
+    ..._privacy_page.PrivacyPage.styles,
   ],
 );
 

@@ -38,6 +38,10 @@ for page in usluge/index.html usluge/*/index.html pansion/index.html; do
   contains "$page" '[0-9] din\. po '
 done
 contains index.html 'Radno vreme'
+for page in privatnost/index.html brisanje-naloga/index.html; do
+  contains "$page" 'href="mailto:'
+  contains index.html "href=\"/${page%/index.html}\""
+done
 
 status /usluge 200
 status /usluge/nema-me 404

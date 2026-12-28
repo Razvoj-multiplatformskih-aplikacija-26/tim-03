@@ -51,7 +51,7 @@ class OffersPage extends StatelessComponent {
         raw: {'border-bottom': '1px solid var(--color-outline-variant)'},
       ),
       css('li > div').styles(raw: {'flex': '1 1 18rem'}),
-      css('h3, p').styles(margin: .zero),
+      css(':is(h3, p)').styles(margin: .zero),
       css('p').styles(
         margin: .only(top: const Unit.variable('--space-sm')),
         color: const Color.variable('--color-on-surface-variant'),
