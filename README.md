@@ -171,11 +171,13 @@ Potrebni su Docker Desktop (na Windows-u sa WSL 2) i Flutter 3.47.6. Za backoffi
 Iz korena repozitorijuma, posle čistog kloniranja:
 
 ```sh
-cp .env.example .env    # Windows: copy .env.example .env
+dart tool/create_env.dart
 docker compose up -d --build
 ```
 
-`.env` se ne menja: `.env.example` već ima razvojne vrednosti. `compose.yaml` podiže tri servisa:
+Skripta pravi `.env` od `.env.example` i upisuje nasumičnu lozinku baze i ključ za tokene. Ako `.env` već postoji, menja samo stari, objavljeni ključ za tokene, sa kojim server odbija da se pokrene. Baza pamti lozinku sa kojom je napravljena: ako obrišete `.env`, a baza ostane, pokrenite `docker compose down -v`.
+
+`compose.yaml` podiže tri servisa:
 
 | Servis | Šta radi | Adresa |
 | --- | --- | --- |
@@ -237,7 +239,7 @@ Prijava ostaje posle ponovnog pokretanja: token je u bezbednom skladištu platfo
 
 ### Demo nalozi
 
-Lozinka za sve naloge je vrednost `DEMO_PASSWORD` iz `.env` (u `.env.example`: `sapa-demo`).
+Lozinka za sve naloge je vrednost `DEMO_PASSWORD` iz `.env` (podrazumevano `sapa-demo`).
 
 | Nalog | Ime | Uloga | Aplikacija |
 | --- | --- | --- | --- |

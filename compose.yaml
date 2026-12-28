@@ -5,7 +5,7 @@ services:
     image: postgres:17-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-sapa}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run dart tool/create_env.dart first}
       POSTGRES_DB: ${POSTGRES_DB:-sapa}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5435}:5432"
@@ -21,7 +21,7 @@ services:
     image: ghcr.io/amacneil/dbmate:2.37.0
     command: ["--wait", "--no-dump-schema", "up"]
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-sapa}:${POSTGRES_PASSWORD:?Copy .env.example to .env first}@db:5432/${POSTGRES_DB:-sapa}?sslmode=disable
+      DATABASE_URL: postgres://${POSTGRES_USER:-sapa}:${POSTGRES_PASSWORD:?Run dart tool/create_env.dart first}@db:5432/${POSTGRES_DB:-sapa}?sslmode=disable
       DBMATE_MIGRATIONS_DIR: /migrations
     volumes:
       - ./apps/server/migrations:/migrations:ro
@@ -34,9 +34,9 @@ services:
       context: .
       dockerfile: apps/server/Dockerfile
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-sapa}:${POSTGRES_PASSWORD:?Copy .env.example to .env first}@db:5432/${POSTGRES_DB:-sapa}?sslmode=disable
-      DEMO_PASSWORD: ${DEMO_PASSWORD:?Copy .env.example to .env first}
-      JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env first}
+      DATABASE_URL: postgres://${POSTGRES_USER:-sapa}:${POSTGRES_PASSWORD:?Run dart tool/create_env.dart first}@db:5432/${POSTGRES_DB:-sapa}?sslmode=disable
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?Run dart tool/create_env.dart first}
+      JWT_SECRET: ${JWT_SECRET:?Run dart tool/create_env.dart first}
       SESSION_TTL_MINUTES: ${SESSION_TTL_MINUTES:-480}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8081,http://localhost:8084}

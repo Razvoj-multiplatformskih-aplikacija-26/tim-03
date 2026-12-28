@@ -11,7 +11,7 @@ Future<void> main() async {
   final config = ServerConfig.fromEnvironment(serverEnvironment());
   final password = config.demoPassword;
   if (password == null || password.isEmpty) {
-    throw StateError('DEMO_PASSWORD is not set. Copy .env.example to .env in the repository root.');
+    throw StateError('DEMO_PASSWORD is not set. Run dart tool/create_env.dart in the repository root.');
   }
   final database = Pool<void>.withUrl(config.databaseUrl);
   try {

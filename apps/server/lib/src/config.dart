@@ -17,7 +17,7 @@ final class ServerConfig {
     port: int.parse(environment['PORT'] ?? '8080'),
     databaseUrl:
         environment['DATABASE_URL'] ??
-        (throw StateError('DATABASE_URL is not set. Copy .env.example to .env in the repository root.')),
+        (throw StateError('DATABASE_URL is not set. Run dart tool/create_env.dart in the repository root.')),
     corsOrigins: [
       for (final origin in (environment['CORS_ORIGINS'] ?? 'http://localhost:8081').split(','))
         if (origin.trim().isNotEmpty) origin.trim(),
@@ -38,8 +38,14 @@ final class ServerConfig {
   final String jwtSecret;
 }
 
+/// The key that was in .env.example until KT4. Whoever read the repository can sign tokens with it.
+const _publishedSecret = 'sapa-dev-only-secret-change-me-0123456789';
+
 String _jwtSecret(String? secret) => switch (secret) {
-  null => throw StateError('JWT_SECRET is not set. Copy .env.example to .env in the repository root.'),
+  null => throw StateError('JWT_SECRET is not set. Run dart tool/create_env.dart in the repository root.'),
+  _publishedSecret => throw StateError(
+    'JWT_SECRET is the one published in the repository. Run dart tool/create_env.dart to replace it.',
+  ),
   final secret when utf8.encode(secret).length < 32 => throw StateError('JWT_SECRET must have at least 32 bytes.'),
   final secret => secret,
 };
