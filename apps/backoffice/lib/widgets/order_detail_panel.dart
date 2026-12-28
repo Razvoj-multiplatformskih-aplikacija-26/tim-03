@@ -101,8 +101,15 @@ class OrderDetailPanel extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(_statusDetail(), style: muted),
                     const SizedBox(height: 20),
-                    _Field(label: 'Ljubimac', value: pet == null ? 'Nepoznat' : '${pet.name} · ${pet.description}'),
-                    _Field(label: 'Vlasnik', value: board.ownerOf(order)?.name ?? 'Nepoznat'),
+                    _Field(
+                      label: 'Ljubimac',
+                      value: switch (pet) {
+                        null => 'Nepoznat',
+                        Pet(name: '') => pet.description,
+                        _ => '${pet.name} · ${pet.description}',
+                      },
+                    ),
+                    _Field(label: 'Vlasnik', value: board.ownerOf(order)?.displayName ?? 'Nepoznat'),
                     ..._periodFields(),
                     if (kennel != null) _Field(label: 'Boks', value: kennel.label),
                     if (assignee != null)
