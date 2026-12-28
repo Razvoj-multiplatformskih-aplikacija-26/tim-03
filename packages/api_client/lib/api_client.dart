@@ -1,4 +1,5 @@
 export 'src/api_client.dart';
+export 'src/http_account_repository.dart';
 export 'src/http_board_repository.dart';
 export 'src/http_boarding_availability_repository.dart';
 export 'src/http_center_repository.dart';

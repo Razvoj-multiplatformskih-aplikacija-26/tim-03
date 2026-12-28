@@ -80,6 +80,7 @@ class _LoginFormState extends State<_LoginForm> {
         SignOutReason.expired => sessionExpiredMessage,
         SignOutReason.unreachable => serverUnreachableMessage,
         SignOutReason.loggedOut => 'Odjavili ste se.',
+        SignOutReason.accountDeleted => 'Vaš korisnički nalog je obrisan.',
         null => null,
       },
     };

@@ -1,3 +1,4 @@
+export 'src/account_deletion/account_deletion_bloc.dart';
 export 'src/boarding_availability/boarding_availability_bloc.dart';
 export 'src/console_bloc_observer.dart';
 export 'src/login_form/login_form_bloc.dart';
